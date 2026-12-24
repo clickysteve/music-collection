@@ -60,7 +60,7 @@ for (const b of [...w.document.querySelectorAll('#moods [data-m]')].map(b => b.d
 $('#moods [data-m="any"]').click();
 
 // Grid view
-const tiles = () => w.document.querySelectorAll('#grid .t').length;
+const tiles = () => w.document.querySelectorAll('#all .t').length;
 const find = async q => { $('#gq').value = q; $('#gq').dispatchEvent(new w.Event('input')); await wait(140); return tiles(); };
 $('#view').click();
 const everything = tiles();
@@ -72,7 +72,7 @@ check('grid search by year', await find('1994') > 0);
 check('grid search with a slip', await find('green day dooky') > 0 && /close/.test($('#gsay').textContent));
 check('grid search with no match', await find('taylor swift') === 0 && /Nothing matches/.test($('#gsay').textContent));
 await find('ziq');
-$('#grid .t').click();
+$('#all .t').click();
 check('clicking a cover opens it', !w.document.body.classList.contains('grid') && /Ziq/i.test($('#name h1').textContent) && $('#go'));
 $('#moods [aria-pressed="true"]').click();
 $('#view').click();
