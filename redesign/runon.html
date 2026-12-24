@@ -1,0 +1,23 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Run on</title>
+<link href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@500;600;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="core.css"><style>
+html,body{height:auto}html.opened{overflow:hidden}body{font-family:"Rethink Sans",Helvetica,sans-serif;background:var(--bk);color:var(--fg);transition:background .3s,color .2s;--bk:#fff;--fg:#0b0b0b;overflow-x:clip}
+header{position:sticky;top:0;z-index:5;background:var(--bk);transition:background .3s;padding:8px clamp(16px,2vw,32px);display:flex;gap:30px;align-items:center}#n{font-weight:800;font-size:18px;white-space:nowrap}.ctl{margin-left:auto;overflow-x:auto;scrollbar-width:none}.ctl>*{flex:none}
+main{padding:14px clamp(16px,2vw,32px) 90px;font-weight:800;letter-spacing:-.045em;line-height:1.02}
+.w{font-size:min(calc(var(--z)*var(--u,1px)),calc(150vw/var(--l,1)));transition:opacity .2s}.w>button:first-child,.w>.nm{letter-spacing:inherit;font-weight:800;line-height:1.02;text-align:left;overflow-wrap:anywhere;white-space:normal;display:inline}
+.w>.nm:hover{text-decoration:underline;text-decoration-thickness:.06em;text-underline-offset:.08em}
+.c{display:inline-block;width:1.3em;height:1.3em;margin:.05em .04em;vertical-align:-.36em;transition:transform .22s cubic-bezier(.3,1.6,.5,1);position:relative}.c .art{width:100%;height:100%;letter-spacing:0}.c .art.no{font-size:9px;padding:4px;line-height:1.05}.c:hover,.c:focus-visible{transform:scale(var(--g,1.5)) rotate(-3deg);z-index:3}
+main.on .w:not(.hot){opacity:.18}
+#tip{position:fixed;left:0;bottom:0;background:var(--fg);color:var(--bk);padding:9px 16px;font-weight:600;font-size:18px;z-index:6;max-width:100%;pointer-events:none}#tip:empty{display:none}
+@media(max-width:760px){header{flex-wrap:wrap;gap:0 20px}.ctl{margin:0;width:100%}main{--u:.52px}#n{padding-top:4px}}@media(min-width:1500px){main{--u:1.15px}}
+</style></head><body><header><div id="n" aria-live="polite"></div><div class="ctl" id="ctl"></div></header><main id="m"></main><div id="tip"></div>
+<script src="data.js"></script><script src="core.js"></script><script>{
+const m=$('#m');let L=[];const all={};ALB.forEach(x=>all[x.key]=(all[x.key]||0)+x.p);const top=Math.max(...Object.values(all));
+function render(){L=pickList();const G=[];for(const x of L){const g=G.at(-1);if(g&&g.k==x.key)g.v.push(x);else G.push({k:x.key,a:x.a,v:[x]})}
+  $('#n').textContent=L.length==ALB.length?`${L.length} records, ${new Set(ALB.map(x=>x.key)).size} artists`:`${L.length} records`;
+  m.innerHTML=G.map(g=>`<span class="w" style="--z:${Math.round(38+Math.sqrt(all[g.k]/top)*112)};--l:${Math.max(...g.a.split(/[\s-]/).map(w=>w.length))}"><button class="nm" data-k="${esc(g.k)}">${esc(g.a)}</button>${g.v.map(x=>`<button class="c" data-i="${x.i}" aria-label="${esc(x.a+', '+x.t)}">${art(x)}</button>`).join('')} </span>`).join('')||'<span class="w" style="--z:90">Nothing matches</span>';paint(null)}
+function paint(x,w){const b=document.body.style;b.setProperty('--bk',x?x.c:'#fff');b.setProperty('--fg',x?x.ink:'#0b0b0b');m.classList.toggle('on',!!w);$$('.hot',m).forEach(n=>n!=w&&n.classList.remove('hot'));w?.classList.add('hot');$('#tip').textContent=x?`${x.t}${x.y?', '+x.y:''}. ${x.p} play${x.p==1?'':'s'}`:''}
+const over=e=>{const w=e.target.closest('.w'),c=e.target.closest('.c');if(!w||!$('.nm',w)||!e.target.closest('button'))return paint(null);const x=ALB[(c||$('.c',w)).dataset.i];if(c)c.style.setProperty('--g',Math.max(1.3,210/c.offsetWidth));paint(x,w);if(!c)$('#tip').textContent=''};
+m.onpointerover=e=>{if(e.pointerType=='mouse')over(e)};m.onpointerleave=()=>paint(null);m.addEventListener('focusin',over);
+m.onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.matches('.c')?b:$('.c',b.parentNode),r=c.getBoundingClientRect();Open.show(ALB[c.dataset.i],r,L,x=>{paint(null);$(`.c[data-i="${x.i}"]`)?.scrollIntoView({block:'nearest'})})};
+controls($('#ctl'),'artist',()=>{render();scrollTo(0,0)});$('#any').onclick=()=>{if(!L.length)return;const x=L[rand(L.length)],c=$(`.c[data-i="${x.i}"]`);c.scrollIntoView({block:'center',behavior:still?'auto':'smooth'});paint(x,c.parentNode);setTimeout(()=>Open.show(x,c.getBoundingClientRect(),L,()=>paint(null)),still?0:900)};render()}
+</script></body></html>
