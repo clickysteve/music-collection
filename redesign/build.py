@@ -7,6 +7,7 @@ Writes data.js, c0..cN.webp (200px covers, 10x10 per sheet) and h0..hN.webp
 """
 import colorsys, io, json, os, re, threading
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import quote
 import requests
 from PIL import Image, ImageOps
 
@@ -56,6 +57,16 @@ def vivid(im):
     return '#%02x%02x%02x' % tuple(best[1])
 
 
+def scrobble(a):
+    """(url, goes straight to the tracklist). OpenScrobbler takes Discogs ids directly."""
+    if a.get('direct_scrobble_url'):
+        return a['direct_scrobble_url'], 1
+    m = re.search(r'/(master|release)/(\d+)', a.get('discogs_url') or '')
+    if m:
+        return f"https://openscrobbler.com/scrobble/album/view/dsid/{'release-' if m[1] == 'release' else ''}{m[2]}", 1
+    return 'https://openscrobbler.com/scrobble/album/search/' + quote(f"{a['artist']} {a['title']}", safe=''), 0
+
+
 with ThreadPoolExecutor(12) as ex:
     images = list(ex.map(fetch, albums))
 
@@ -73,7 +84,7 @@ for a, im in zip(albums, images):
     out.append(dict(a=a['artist'], t=a['title'], y=a.get('year') or 0, k=a.get('type') or '',
                     m=round(a.get('runtime') or 0), f=a['fmt'], g=(a.get('genres') or [])[:3], c=colour,
                     p=a.get('lastfm_plays') or 0, l=(a.get('last_played') or '')[:10],
-                    d=(a.get('date_added') or '')[:10], s=slot))
+                    d=(a.get('date_added') or '')[:10], s=slot, u=scrobble(a)[0], z=scrobble(a)[1]))
 
 
 def save(job):
