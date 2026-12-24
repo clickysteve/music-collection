@@ -59,6 +59,26 @@ for (const b of [...w.document.querySelectorAll('#moods [data-m]')].map(b => b.d
 }
 $('#moods [data-m="any"]').click();
 
+// Grid view
+const tiles = () => w.document.querySelectorAll('#grid .t').length;
+const find = async q => { $('#gq').value = q; $('#gq').dispatchEvent(new w.Event('input')); await wait(140); return tiles(); };
+$('#view').click();
+const everything = tiles();
+check('grid shows the whole collection', everything > 500 && $('#name h1').textContent === `${all.length} records`, $('#name h1').textContent);
+check('grid has its own address', w.location.hash === '#grid');
+check('grid search by part of a name', await find('ziq') > 0 && tiles() < 30);
+check('grid search by genre', await find('post-punk') > 5);
+check('grid search by year', await find('1994') > 0);
+check('grid search with a slip', await find('green day dooky') > 0 && /close/.test($('#gsay').textContent));
+check('grid search with no match', await find('taylor swift') === 0 && /Nothing matches/.test($('#gsay').textContent));
+await find('ziq');
+$('#grid .t').click();
+check('clicking a cover opens it', !w.document.body.classList.contains('grid') && /Ziq/i.test($('#name h1').textContent) && $('#go'));
+$('#moods [aria-pressed="true"]').click();
+$('#view').click();
+check('clearing the search brings everything back', tiles() === everything, tiles());
+$('#view').click();
+
 // Do I own it?
 $('#own').click();
 const ask = q => {

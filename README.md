@@ -31,6 +31,10 @@ One record at a time, for three jobs:
   Forgives typos, accents, hyphens and symbols (`ziq` and `u-ziq` find µ-Ziq),
   and works offline once the site has been opened
 
+**Grid view** (`/#grid`) shows everything at once, with the same moods, format and
+sort, plus a search that narrows it by artist, title, genre or year. Picking a
+cover opens it big; the browser's back button returns to the same spot.
+
 Covers are served from the site's own copies in `covers/` (a small one shown
 straight away, then a sharp one), and each page takes its colour from the
 sleeve. `covers.py` makes both, and `update_all.py` runs it for new records.
