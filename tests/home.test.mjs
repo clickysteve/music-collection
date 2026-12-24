@@ -1,0 +1,96 @@
+// Home page tests: boots index.html in jsdom against the real album data.
+// Run:  cd tests && npm install && node home.test.mjs
+import { JSDOM, VirtualConsole } from 'jsdom';
+import { readFileSync, existsSync } from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const file = p => readFileSync(path.join(ROOT, p), 'utf8');
+let failed = 0, passed = 0;
+const check = (name, ok, detail = '') => {
+  if (ok) passed++; else { failed++; console.log(`  FAIL  ${name} ${detail}`); }
+};
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+async function boot(albums) {
+  const errors = [], vc = new VirtualConsole();
+  vc.on('jsdomError', e => { if (!/Not implemented|Could not load/i.test(String(e))) errors.push(e.message); });
+  const dom = new JSDOM(file('index.html'), {
+    url: 'https://example.test/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(w) {
+      w.fetch = async u => u === 'albums.json' && !albums ? { ok: false, status: 503 }
+        : { ok: true, json: async () => (u === 'albums.json' ? albums : JSON.parse(file(u))) };
+      w.matchMedia = () => ({ matches: true, addEventListener() {} });
+      w.ResizeObserver = class { observe() {} };
+      Object.defineProperty(w.document, 'fonts', { value: { ready: Promise.resolve() } });
+      w.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+      w.HTMLDialogElement.prototype.close = function () { this.open = false; };
+      w.addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+    },
+  });
+  await wait(300);
+  return { w: dom.window, $: s => dom.window.document.querySelector(s), errors };
+}
+
+const data = JSON.parse(file('albums.json'));
+const all = [...data.cd, ...data.vinyl];
+const { w, $, errors } = await boot(data);
+check('no errors on load', !errors.length, errors.join('; '));
+check('a record is showing', $('#name h1').textContent && $('#foot h2').textContent);
+check('scrobble link', /^https:\/\//.test($('#go').href), $('#go').href);
+check('links to the classic site', $('a[href="classic/"]') && existsSync(path.join(ROOT, 'classic/index.html')));
+for (const p of file('sw.js').match(/SHELL_PATHS = \[([^\]]+)/)[1].match(/'[^']+'/g)) {
+  check(`offline file exists: ${p}`, existsSync(path.join(ROOT, p.slice(1, -1))));
+}
+
+// What to play
+for (const b of [...w.document.querySelectorAll('#moods [data-m]')].map(b => b.dataset.m)) {
+  $(`#moods [data-m="${b}"]`).click();
+  check(`mood "${b}" has records`, $('#go'));
+}
+$('#moods [data-m="any"]').click();
+
+// Do I own it?
+$('#own').click();
+const ask = q => {
+  $('#q').value = q;
+  $('#q').dispatchEvent(new w.Event('input'));
+  return { verdict: $('#verdict').textContent, why: $('#why').textContent,
+    list: [...w.document.querySelectorAll('#hits button')].map(b => b.textContent) };
+};
+const own = (a, t = '') => all.some(x => x.artist.toLowerCase().includes(a) && x.title.toLowerCase().includes(t));
+const table = [
+  // µ-Ziq, however it is typed, and while it is being typed
+  ...['ziq', 'u-ziq', 'u-zi', 'uziq', 'u ziq', 'mu-ziq', 'mu ziq', 'muziq', 'µ-ziq', 'μ-Ziq', 'ziq royal'].map(q => [q, /^Yes/, 'µ-ziq']),
+  ['royksopp', /^Yes/, 'royksopp'], ['blackeyes', /^Yes/, 'black eyes'], ['green day dooky', /^Did you/, 'green day'],
+  ['animal colective', /^Did you/, 'animal collective'], ['the thermals', /^Yes/, 'thermals'],
+  ['green day saviors', /^Not that one/, 'green day'], ['broadcast haha sound', /^Not that one/, 'broadcast'],
+  ['taylor swift', /^No$/], ['pavement', /^No$/], ['', /^Do I/], ['!!', /^Do I/],
+];
+for (const [q, want, artist] of table) {
+  if (artist && !own(artist)) continue; // the collection changes
+  const r = ask(q);
+  check(`"${q}"`, want.test(r.verdict), `=> ${r.verdict} | ${r.why}`);
+}
+check('"ziq" lists every µ-Ziq title', ask('ziq').list.filter(t => /µ-ziq/i.test(t)).length
+  === new Set(all.filter(a => /µ-ziq/i.test(a.artist)).map(a => a.title.toLowerCase())).size);
+
+// Every record must be found, whichever way it is looked up
+const bare = s => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N} ]/gu, '');
+const missed = [];
+for (const a of all) {
+  for (const q of [`${a.artist} ${a.title}`, `${a.title} ${a.artist}`, a.title, a.artist, bare(`${a.artist} ${a.title}`)]) {
+    if (!q.trim() || !/[\p{L}\p{N}]/u.test(q)) continue;
+    const r = ask(q);
+    if (!/^Yes/.test(r.verdict)) missed.push(`${q} => ${r.verdict}`);
+  }
+}
+check('every record is found by artist, title, both, and without punctuation', !missed.length, `${missed.length}: ${missed.slice(0, 12).join(' ; ')}`);
+
+// A failed load says so instead of answering "No"
+const off = await boot(null);
+check('failed load is explained', /did not load/.test(off.$('#foot').textContent));
+
+console.log(`${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

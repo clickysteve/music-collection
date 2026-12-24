@@ -1,11 +1,13 @@
 const COVER_CACHE = 'cover-art-v1';
-const SHELL_CACHE = 'shell-v1';
+const SHELL_CACHE = 'shell-v2';
 const COVER_ORIGINS = ['coverartarchive.org', 'archive.org', 'mzstatic.com']; // CAA, its redirect host, iTunes
 
 // App shell + data: network-first with cache fallback, so the site works
 // offline (e.g. in a record shop basement) but always shows fresh data when
 // there's a connection.
-const SHELL_PATHS = ['index.html', 'albums.json', 'heatmap_data.json', 'manifest.webmanifest',
+const SHELL_PATHS = ['./', 'classic/', 'index.html', 'classic/index.html',
+                     'albums.json', 'sleeve_colours.json', 'heatmap_data.json',
+                     'fonts/anybody-latin.woff2', 'fonts/anybody-latin-ext.woff2', 'manifest.webmanifest',
                      'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
@@ -29,8 +31,7 @@ self.addEventListener('activate', (event) => {
 
 function isShellRequest(url) {
     if (url.origin !== self.location.origin) return false;
-    const name = url.pathname.split('/').pop() || 'index.html';
-    return SHELL_PATHS.includes(name);
+    return SHELL_PATHS.some(p => new URL(p, self.registration.scope).pathname === url.pathname);
 }
 
 self.addEventListener('fetch', (event) => {
@@ -38,17 +39,22 @@ self.addEventListener('fetch', (event) => {
 
     // Shell + data: network-first, fall back to cache when offline
     if (event.request.method === 'GET' && (isShellRequest(url) || event.request.mode === 'navigate')) {
+        // On a weak signal, stop waiting after 3 seconds and use the saved copy.
+        // The slow response still updates the cache for next time.
+        const saved = () => caches.match(event.request, { ignoreSearch: true });
+        const network = fetch(event.request).then(response => {
+            if (response.ok) {
+                const clone = response.clone();
+                event.waitUntil(caches.open(SHELL_CACHE).then(cache => cache.put(event.request, clone)));
+            }
+            return response;
+        });
+        const patience = new Promise(resolve => setTimeout(resolve, 3000))
+            .then(saved).then(cached => cached || network);
+        event.waitUntil(network.catch(() => {}));
         event.respondWith(
-            fetch(event.request).then(response => {
-                if (response.ok) {
-                    const clone = response.clone();
-                    caches.open(SHELL_CACHE).then(cache => cache.put(event.request, clone));
-                }
-                return response;
-            }).catch(() =>
-                caches.match(event.request, { ignoreSearch: true }).then(cached =>
-                    cached || new Response('Offline', { status: 503 })
-                )
+            Promise.race([network, patience]).catch(() =>
+                saved().then(cached => cached || new Response('Offline', { status: 503 }))
             )
         );
         return;
