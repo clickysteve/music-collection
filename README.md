@@ -18,7 +18,26 @@ A static gallery site for browsing a physical music collection (CDs + vinyl), po
 - A GitHub Action keeps play counts, last-played dates, and listening history
   fresh every 15 minutes
 
-### Features
+### The home page
+
+One record at a time, for three jobs:
+
+- **Choosing something to play.** Shuffled on every visit, with moods (old
+  favourites, never played, barely played, under 40 minutes...), or follow a
+  genre or artist from the record you are on
+- **Scrobbling.** One button (or `S`) opens the album on OpenScrobbler, using
+  the direct scrobble link, then the Discogs id, then a search
+- **"Do I own it?"** Type an artist or title for a yes or no, with formats.
+  Forgives typos, accents, hyphens and symbols (`ziq` and `u-ziq` find µ-Ziq),
+  and works offline once the site has been opened
+
+Each page takes its colour from the sleeve. Those colours live in
+`sleeve_colours.json`, kept up to date by `update_all.py`.
+
+The original gallery is at `/classic/`, using the same data. Links shared from
+it before the move still work.
+
+### Features of the classic site
 
 - Grid and list views with adjustable tile sizes
 - Filter by collection (CD/Vinyl), type (Album/EP/Single), genre (searchable,
@@ -55,7 +74,7 @@ A static gallery site for browsing a physical music collection (CDs + vinyl), po
 - Scroll-to-top floating button
 - Installable PWA — works offline (network-first data, cache-first cover art)
 - Fully responsive dark theme
-- Test suite (Python matcher unit tests + 42 jsdom site integration tests) run
+- Test suite (Python matcher unit tests + jsdom tests for both pages) run
   in CI on every push
 
 ## Setting up your own
@@ -146,7 +165,7 @@ In your repo settings, go to **Pages** and set the source to the `main` branch. 
 
 ## How it works
 
-Album data lives in `albums.json`, which `index.html` fetches on load — no server, no database, just two static files. Listening history (monthly play counts per album/artist) lives in `heatmap_data.json`, fetched lazily for the "This Month in History" and "Year in Review" features. Because the data is separate from the markup, the 15-minute last-played cron only ever rewrites the JSON files.
+Album data lives in `albums.json`, which both `index.html` and `classic/index.html` fetch on load. No server, no database, just static files. Listening history (monthly play counts per album/artist) lives in `heatmap_data.json`, fetched lazily for the "This Month in History" and "Year in Review" features. Because the data is separate from the markup, the 15-minute last-played cron only ever rewrites the JSON files.
 
 Note: since data is fetched at runtime, preview locally over HTTP (`python3 -m http.server`) rather than opening `index.html` from `file://`.
 

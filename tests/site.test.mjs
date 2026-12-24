@@ -1,4 +1,4 @@
-// Site integration tests — boots index.html in jsdom against the real
+// Site integration tests — boots the classic page (classic/index.html) in jsdom against the real
 // committed data files and exercises every feature.
 //
 // Run:  cd tests && npm install && node site.test.mjs
@@ -43,14 +43,14 @@ async function boot(hash = '') {
       errors.push('jsdomError: ' + e.message);
     }
   });
-  const dom = new JSDOM(readFileSync(path.join(ROOT, 'index.html'), 'utf8'), {
-    url: `http://localhost:${PORT}/index.html${hash}`,
+  const dom = new JSDOM(readFileSync(path.join(ROOT, 'classic/index.html'), 'utf8'), {
+    url: `http://localhost:${PORT}/classic/index.html${hash}`,
     runScripts: 'dangerously',
     pretendToBeVisual: true,
     virtualConsole: vc,
     beforeParse(window) {
       window.fetch = (u, opts) => {
-        const url = new URL(u, `http://localhost:${PORT}/`).href;
+        const url = new URL(u, `http://localhost:${PORT}/classic/`).href;
         if (url.includes('audioscrobbler.com')) {
           return Promise.resolve({
             ok: true,
