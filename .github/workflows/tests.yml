@@ -19,7 +19,7 @@ jobs:
           python-version: '3.11'
 
       - name: Python syntax check
-        run: python -m py_compile update_all.py update_lastplayed.py export_notion.py notion_covers.py update_rpm.py sleeve_colours.py
+        run: python -m py_compile update_all.py update_lastplayed.py export_notion.py notion_covers.py update_rpm.py covers.py
 
       - name: Install Python deps
         run: pip install requests

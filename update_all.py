@@ -1569,8 +1569,8 @@ def export_to_site(fast=False, collection="both"):
     _mark("Genres")
     cd = extract_dominant_colors(cd, "CDs")
     vinyl = extract_dominant_colors(vinyl, "Vinyl")
-    from sleeve_colours import update_sleeve_colours
-    update_sleeve_colours(cd + vinyl)
+    from covers import update_covers
+    update_covers(cd + vinyl)
     _mark("Colours")
 
     # Listening data: fetched from Last.fm on full runs, reused from the
@@ -1628,7 +1628,7 @@ def git_push():
     # files CI compiles — a module that never gets staged (as mb_client.py
     # nearly was) pushes an import error to GitHub Pages and breaks the build.
     _run(["git", "add", "index.html", "classic/index.html", "albums.json",
-          "heatmap_data.json", "sleeve_colours.json", "sleeve_colours.py",
+          "heatmap_data.json", "covers.json", "covers", "covers.py",
           "update_all.py", "update_rpm.py", "update_lastplayed.py",
           "export_notion.py", "notion_covers.py", "mb_client.py"],
          check=False)

@@ -1,4 +1,4 @@
-const COVER_CACHE = 'cover-art-v1';
+const COVER_CACHE = 'cover-art-v2';
 const SHELL_CACHE = 'shell-v2';
 const COVER_ORIGINS = ['coverartarchive.org', 'archive.org', 'mzstatic.com']; // CAA, its redirect host, iTunes
 
@@ -6,7 +6,7 @@ const COVER_ORIGINS = ['coverartarchive.org', 'archive.org', 'mzstatic.com']; //
 // offline (e.g. in a record shop basement) but always shows fresh data when
 // there's a connection.
 const SHELL_PATHS = ['./', 'classic/', 'index.html', 'classic/index.html',
-                     'albums.json', 'sleeve_colours.json', 'heatmap_data.json',
+                     'albums.json', 'covers.json', 'heatmap_data.json',
                      'fonts/anybody-latin.woff2', 'fonts/anybody-latin-ext.woff2', 'manifest.webmanifest',
                      'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
@@ -61,7 +61,8 @@ self.addEventListener('fetch', (event) => {
     }
 
     // Cover art: cache-first (covers never change for a given URL)
-    if (!COVER_ORIGINS.some(o => url.hostname.includes(o))) {
+    const ownCover = url.href.startsWith(new URL('covers/', self.registration.scope).href);
+    if (!ownCover && !COVER_ORIGINS.some(o => url.hostname.includes(o))) {
         return;
     }
 

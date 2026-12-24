@@ -31,8 +31,10 @@ One record at a time, for three jobs:
   Forgives typos, accents, hyphens and symbols (`ziq` and `u-ziq` find µ-Ziq),
   and works offline once the site has been opened
 
-Each page takes its colour from the sleeve. Those colours live in
-`sleeve_colours.json`, kept up to date by `update_all.py`.
+Covers are served from the site's own copies in `covers/` (a small one shown
+straight away, then a sharp one), and each page takes its colour from the
+sleeve. `covers.py` makes both, and `update_all.py` runs it for new records.
+Until a new record has a copy, its cover loads from the original address.
 
 The original gallery is at `/classic/`, using the same data. Links shared from
 it before the move still work.

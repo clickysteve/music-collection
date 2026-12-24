@@ -44,6 +44,14 @@ for (const p of file('sw.js').match(/SHELL_PATHS = \[([^\]]+)/)[1].match(/'[^']+
   check(`offline file exists: ${p}`, existsSync(path.join(ROOT, p.slice(1, -1))));
 }
 
+// Covers
+const covers = JSON.parse(file('covers.json'));
+const gone = Object.values(covers).filter(([id, c]) => !/^#[0-9a-f]{6}$/.test(c)
+  || !['s', 'l'].every(n => existsSync(path.join(ROOT, `covers/${id}-${n}.webp`))));
+check('every cover in covers.json has both files and a colour', !gone.length, `${gone.length} missing`);
+const local = [...w.document.querySelectorAll('#reel img')].filter(i => i.getAttribute('src').startsWith('covers/'));
+check('sleeves use the site\'s own covers', local.length > 0);
+
 // What to play
 for (const b of [...w.document.querySelectorAll('#moods [data-m]')].map(b => b.dataset.m)) {
   $(`#moods [data-m="${b}"]`).click();
