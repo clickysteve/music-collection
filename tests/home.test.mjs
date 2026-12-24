@@ -79,6 +79,18 @@ $('#view').click();
 check('clearing the search brings everything back', tiles() === everything, tiles());
 $('#view').click();
 
+// Counts
+const counts = () => $('#fmt').textContent.replace(/\s+/g, ' ');
+check('counts match the collection', ['All ' + all.length, 'Vinyl ' + data.vinyl.length, 'CD ' + data.cd.length].every(c => counts().includes(c)), counts());
+$('#fmt [data-f="vinyl"]').click();
+$('#view').click();
+check('vinyl count in the grid headline', $('#name h1').textContent === `${data.vinyl.length} vinyl`, $('#name h1').textContent);
+$('#fmt [data-f="cd"]').click();
+check('CD count in the grid headline', $('#name h1').textContent === `${data.cd.length} CDs`, $('#name h1').textContent);
+$('#view').click();
+check('choosing a format keeps the counts', counts().includes('CD ' + data.cd.length));
+$('#fmt [data-f=""]').click();
+
 // Do I own it?
 $('#own').click();
 const ask = q => {
