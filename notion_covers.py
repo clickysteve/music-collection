@@ -16,7 +16,8 @@ Fills missing fields (never overwrites existing values):
 Environment variables required:
 - NOTION_TOKEN
 - NOTION_DATABASE_ID
-- MB_USER_AGENT   (must include contact email per MusicBrainz etiquette)
+
+Optional: MB_USER_AGENT, how MusicBrainz can reach you (see mb_client.py)
 
 Notion property mapping for your DB:
 - Artist = the database Title (page name) property
@@ -98,12 +99,9 @@ MB_TYPE_MAP = {
 # ----------------------------
 NOTION_TOKEN = os.environ.get("NOTION_TOKEN", "").strip()
 NOTION_DATABASE_ID = os.environ.get("NOTION_DATABASE_ID", "").strip()
-MB_USER_AGENT = os.environ.get("MB_USER_AGENT", "").strip()
 
 if not NOTION_TOKEN or not NOTION_DATABASE_ID:
     raise RuntimeError("Set NOTION_TOKEN and NOTION_DATABASE_ID environment variables.")
-if not MB_USER_AGENT:
-    raise RuntimeError("Set MB_USER_AGENT (must include contact email), e.g. NotionCoverBot/2.0 (you@example.com)")
 
 # ----------------------------
 # HTTP sessions with retries

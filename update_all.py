@@ -30,7 +30,8 @@ for a full refresh, or when you do not want to wait.
 
 Environment variables:
     NOTION_TOKEN    - Your Notion integration token
-    MB_USER_AGENT   - MusicBrainz user agent (must include contact email)
+    MB_USER_AGENT   - Optional: how MusicBrainz can reach you. Defaults to a
+                      link to this repository (see mb_client.py)
 """
 
 import json
@@ -121,12 +122,9 @@ def print_failure_summary():
 
 def update_notion_databases(collection="both"):
     token = os.environ.get("NOTION_TOKEN", "").strip()
-    mb_agent = os.environ.get("MB_USER_AGENT", "").strip()
 
     if not token:
         print("Error: Set NOTION_TOKEN"); sys.exit(1)
-    if not mb_agent:
-        print("Error: Set MB_USER_AGENT"); sys.exit(1)
     if not NOTION_COVERS_SCRIPT.exists():
         print(f"Error: notion_covers.py not found at {NOTION_COVERS_SCRIPT}"); sys.exit(1)
 
@@ -144,7 +142,6 @@ def update_notion_databases(collection="both"):
         env = os.environ.copy()
         env["NOTION_TOKEN"] = token
         env["NOTION_DATABASE_ID"] = db_id
-        env["MB_USER_AGENT"] = mb_agent
 
         result = subprocess.run(
             [sys.executable, str(NOTION_COVERS_SCRIPT)],
@@ -392,10 +389,6 @@ def save_suggestions_cache(cache):
 def find_missing_albums(all_albums):
     """Query MusicBrainz for top artists' discographies and find albums not in the collection."""
     import time
-
-    if not os.environ.get("MB_USER_AGENT", "").strip():
-        print("  Skipping suggestions: MB_USER_AGENT not set")
-        return []
 
     # Count albums per artist, grouped by normalised name so spelling
     # variants ("The Thermals"/"Thermals", "HEALTH"/"Health") count as one.

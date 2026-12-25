@@ -44,7 +44,6 @@ jobs:
         continue-on-error: true  # listening data still updates; reported at the end
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-          MB_USER_AGENT: ${{ secrets.MB_USER_AGENT }}
           DISCOGS_KEY: ${{ secrets.DISCOGS_KEY }}
           DISCOGS_SECRET: ${{ secrets.DISCOGS_SECRET }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
@@ -52,8 +51,8 @@ jobs:
           ALLOW_FEWER: ${{ inputs.allow_fewer && '--allow-fewer' || '' }}
           DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
         run: |
-          if [ -z "$NOTION_TOKEN" ] || [ -z "$MB_USER_AGENT" ]; then
-            echo "::warning::Add NOTION_TOKEN and MB_USER_AGENT to the repository's secrets to pick up new records"
+          if [ -z "$NOTION_TOKEN" ]; then
+            echo "::warning::Add NOTION_TOKEN to the repository's secrets to pick up new records"
             exit 0
           fi
           python update_new.py $RETRY_GAPS $ALLOW_FEWER $DRY_RUN

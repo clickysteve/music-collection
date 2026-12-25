@@ -90,7 +90,6 @@ it before the move still work.
 
 - A [Notion](https://notion.so) account with two databases (one for CDs, one for vinyl — or just one if you prefer)
 - Python 3.8+
-- A [MusicBrainz](https://musicbrainz.org) user agent string (just your app name + contact email)
 - A GitHub account for hosting
 
 ### 1. Set up your Notion databases
@@ -134,7 +133,10 @@ pip install requests colorthief
 
 ```bash
 export NOTION_TOKEN="your_notion_integration_token"
-export MB_USER_AGENT="YourAppName/1.0 (your@email.com)"
+
+# How MusicBrainz can reach you. Without it, the scripts send a link to this
+# repository, so change this (or DEFAULT_USER_AGENT in mb_client.py) in your copy
+export MB_USER_AGENT="YourAppName/1.0 ( https://github.com/you/your-repo )"
 
 # Optional: Last.fm integration
 export LASTFM_API_KEY="your_lastfm_api_key"    # Free at https://www.last.fm/api/account/create
@@ -171,7 +173,7 @@ from your complete scrobble history.
 
 `.github/workflows/update-lastplayed.yml` ("Update site") picks up new records
 without your computer. In the repository's settings, under **Secrets and
-variables > Actions**, add `NOTION_TOKEN` and `MB_USER_AGENT`, plus
+variables > Actions**, add `NOTION_TOKEN`, plus
 `LASTFM_API_KEY` and `LASTFM_USER` for listening data, and `DISCOGS_KEY` and
 `DISCOGS_SECRET` for 33/45 badges.
 
