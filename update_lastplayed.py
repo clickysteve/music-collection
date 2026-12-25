@@ -362,6 +362,30 @@ def load_heatmap():
 # Last.fm fetches
 # ---------------------------------------------------------------------------
 
+def lastfm_get(params):
+    """Ask Last.fm, or stop the whole run. Carrying on with part of the data
+    would save wrong counts and mark scrobbles we never saw as counted."""
+    for attempt in range(4):
+        if attempt:
+            time.sleep(2 ** attempt)
+        try:
+            resp = requests.get("https://ws.audioscrobbler.com/2.0/", params=params, timeout=20)
+        except requests.RequestException as e:
+            problem = type(e).__name__
+            continue
+        try:
+            data = resp.json()
+        except ValueError:
+            data = {}
+        if resp.status_code == 200 and "error" not in data:
+            return data
+        problem = f"{resp.status_code}: {data.get('message') or 'no reason given'} (error {data.get('error', '?')})"
+        if resp.status_code < 500 and resp.status_code != 429:
+            break  # refused, so asking again will not help
+    print(f"\nStopped, nothing saved: Last.fm said {problem}")
+    sys.exit(1)
+
+
 def fetch_top_albums(api_key, username):
     """Fetch play counts from Last.fm user.getTopAlbums."""
     # Check cache (24h) — only present on local runs, not in the Action
@@ -380,29 +404,22 @@ def fetch_top_albums(api_key, username):
     total_pages = 1
 
     while page <= total_pages:
-        try:
-            resp = requests.get("https://ws.audioscrobbler.com/2.0/", params={
-                "method": "user.getTopAlbums",
-                "user": username,
-                "api_key": api_key,
-                "format": "json",
-                "limit": 200,
-                "page": page,
-            }, timeout=15)
-            resp.raise_for_status()
-            data = resp.json()
-            top = data.get("topalbums", {})
-            total_pages = int(top.get("@attr", {}).get("totalPages", 1))
-            for a in top.get("album", []):
-                artist = a.get("artist", {}).get("name", "").lower()
-                name = a.get("name", "").lower()
-                plays = int(a.get("playcount", 0))
-                lastfm_albums[f"{artist}|||{name}"] = plays
-            page += 1
-            time.sleep(0.3)
-        except Exception as e:
-            print(f"    Error on page {page}: {e}")
-            break
+        data = lastfm_get({
+            "method": "user.getTopAlbums",
+            "user": username,
+            "api_key": api_key,
+            "format": "json",
+            "limit": 200,
+            "page": page,
+        })
+        top = data.get("topalbums", {})
+        total_pages = int(top.get("@attr", {}).get("totalPages", 1))
+        for a in top.get("album", []):
+            artist = a.get("artist", {}).get("name", "").lower()
+            name = a.get("name", "").lower()
+            lastfm_albums[f"{artist}|||{name}"] = int(a.get("playcount", 0))
+        page += 1
+        time.sleep(0.3)
 
     try:
         _save_json_atomic(LASTFM_CACHE_FILE, {"_ts": time.time(), "plays": lastfm_albums})
@@ -428,43 +445,33 @@ def fetch_scrobbles(api_key, username, scan_from=None, max_pages=600):
     total_pages = 1
 
     while page <= total_pages and page <= max_pages:
-        try:
-            params = {
-                "method": "user.getRecentTracks",
-                "user": username,
-                "api_key": api_key,
-                "format": "json",
-                "limit": 200,
-                "page": page,
-            }
-            if scan_from:
-                params["from"] = scan_from
+        params = {
+            "method": "user.getRecentTracks",
+            "user": username,
+            "api_key": api_key,
+            "format": "json",
+            "limit": 200,
+            "page": page,
+        }
+        if scan_from:
+            params["from"] = scan_from
+        rt = lastfm_get(params).get("recenttracks", {})
+        total_pages = int(rt.get("@attr", {}).get("totalPages", 1))
 
-            resp = requests.get("https://ws.audioscrobbler.com/2.0/",
-                                params=params, timeout=15)
-            resp.raise_for_status()
-            data = resp.json()
-            rt = data.get("recenttracks", {})
-            total_pages = int(rt.get("@attr", {}).get("totalPages", 1))
+        for t in rt.get("track", []):
+            if t.get("@attr", {}).get("nowplaying"):
+                continue
+            artist = t.get("artist", {}).get("#text", "")
+            album_name = t.get("album", {}).get("#text", "")
+            track_name = t.get("name", "")
+            date_uts = t.get("date", {}).get("uts", "")
+            if artist and date_uts:
+                scrobbles.append((int(date_uts), artist, album_name, track_name))
 
-            for t in rt.get("track", []):
-                if t.get("@attr", {}).get("nowplaying"):
-                    continue
-                artist = t.get("artist", {}).get("#text", "")
-                album_name = t.get("album", {}).get("#text", "")
-                track_name = t.get("name", "")
-                date_uts = t.get("date", {}).get("uts", "")
-                if artist and date_uts:
-                    scrobbles.append((int(date_uts), artist, album_name, track_name))
-
-            if page % 25 == 0:
-                print(f"    Page {page}/{min(total_pages, max_pages)} ({len(scrobbles)} scrobbles)")
-            page += 1
-            time.sleep(0.25)
-
-        except Exception as e:
-            print(f"    Error on page {page}: {e}")
-            break
+        if page % 25 == 0:
+            print(f"    Page {page}/{min(total_pages, max_pages)} ({len(scrobbles)} scrobbles)")
+        page += 1
+        time.sleep(0.25)
 
     print(f"  Collected {len(scrobbles)} scrobbles across {page - 1} pages")
     return scrobbles

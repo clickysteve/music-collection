@@ -58,7 +58,9 @@ jobs:
           python update_new.py $RETRY_GAPS $ALLOW_FEWER $DRY_RUN
 
       - name: Update listening data
+        id: lastfm
         if: ${{ !inputs.dry_run }}
+        continue-on-error: true  # new records are still published; reported at the end
         env:
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_USER: ${{ secrets.LASTFM_USER }}
@@ -78,8 +80,13 @@ jobs:
             git push || echo "::warning::The site changed during this run, so the next run will redo it"
           fi
 
-      - name: Report a problem with Notion
-        if: ${{ steps.notion.outcome == 'failure' }}
+      - name: Report problems
+        if: ${{ steps.notion.outcome == 'failure' || steps.lastfm.outcome == 'failure' }}
         run: |
-          echo "::error::New records were not picked up. See the step 'Pick up new records from Notion'"
+          if [ "${{ steps.notion.outcome }}" = failure ]; then
+            echo "::error::New records were not picked up. See the step 'Pick up new records from Notion'"
+          fi
+          if [ "${{ steps.lastfm.outcome }}" = failure ]; then
+            echo "::error::Listening data was not updated. See the step 'Update listening data'"
+          fi
           exit 1
