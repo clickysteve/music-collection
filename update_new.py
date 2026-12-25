@@ -145,16 +145,19 @@ def new_choices(albums, covers):
 def use_chosen_covers(new, old, covers, tries, today):
     """Fetch covers chosen in Notion. One that cannot be fetched leaves the old one in place."""
     from covers import update_covers
-    todo = [a for a in new_choices(new["cd"] + new["vinyl"], covers)
-            if tries.get(a["_chosen_cover"], {"last": ""})["last"] < today
-            and tries.get(a["_chosen_cover"], {"tries": 0})["tries"] < MAX_TRIES]
+    from covers import public_url as address  # the same every time, even for uploads
+    todo = []
+    for a in new_choices(new["cd"] + new["vinyl"], covers):
+        t = tries.get(address(a["_chosen_cover"]), {"last": "", "tries": 0})
+        if t["last"] < today and t["tries"] < MAX_TRIES:
+            todo.append(a)
     if todo:
         update_covers(todo)
         covers = read_json(site.SITE_DIR / "covers.json", {})
     failed = {a["_chosen_cover"] for a in new_choices(new["cd"] + new["vinyl"], covers)}
     for a in todo:
-        url = a["_chosen_cover"]
-        if url in failed:
+        url = address(a["_chosen_cover"])
+        if a["_chosen_cover"] in failed:
             tries[url] = {"tries": tries.get(url, {"tries": 0})["tries"] + 1, "last": today}
         else:
             tries.pop(url, None)
@@ -304,7 +307,8 @@ def main(args=None):
                 lookups[key(f, a)] = {"tries": tries, "last": today}
 
     everything = new["cd"] + new["vinyl"]
-    chosen_urls = {a["_chosen_cover"] for a in everything} | {a["discogs_url"] for a in everything}
+    from covers import public_url
+    chosen_urls = {public_url(a["_chosen_cover"]) for a in everything} | {a["discogs_url"] for a in everything}
     lookups = {k: v for k, v in lookups.items() if k in new_keys or k in chosen_urls}
     recovered, unreachable = (new_choices(everything, covers), []) if dry else \
         use_chosen_covers(new, old, covers, lookups, today)

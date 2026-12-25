@@ -43,6 +43,7 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import urlparse
 
+import covers
 import mb_client
 
 # ---------------------------------------------------------------------------
@@ -224,16 +225,13 @@ def get_formula_string(props, name):
 
 
 # Artwork the scripts filled in themselves, rather than chosen by hand
-_AUTO_COVER_HOSTS = ("archive.org", "coverartarchive.org", "mzstatic.com")
+_AUTO_COVER_HOSTS = ("archive.org", "coverartarchive.org")
 
 
 def chosen_cover(props):
-    """A cover link put in Notion by hand: it wins over anything looked up.
-
-    Images uploaded to Notion are skipped, because their links expire.
-    """
+    """A cover put in Notion by hand, as a link or an upload: it wins over anything looked up."""
     for f in props.get("Cover", {}).get("files") or []:
-        url = (f.get("external") or {}).get("url") or ""
+        url = (f.get("external") or f.get("file") or {}).get("url") or ""
         host = (urlparse(url).hostname or "")
         if url.startswith("https://") and not any(host == h or host.endswith("." + h) for h in _AUTO_COVER_HOSTS):
             # Bandcamp: 350px here; covers.py asks for the full size
@@ -265,7 +263,7 @@ def page_to_album(page):
         "artist": artist, "title": title,
         "year": get_number(props, "Year"), "type": get_select(props, "Type"),
         "runtime": runtime, "length": length,
-        "cover_url": chosen or (f"https://coverartarchive.org/release-group/{mbid}/front-250" if mbid else ""),
+        "cover_url": covers.public_url(chosen) or (f"https://coverartarchive.org/release-group/{mbid}/front-250" if mbid else ""),
         "_chosen_cover": chosen,
         "mbid": mbid, "mb_url": get_url(props, "MB URL"),
         "discogs_url": get_url(props, "Discogs URL"),

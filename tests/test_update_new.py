@@ -243,6 +243,9 @@ check("chosen covers: Bandcamp yes, filled in by the scripts no",
       site.chosen_cover(file("https://f4.bcbits.com/img/a1_10.jpg")) == "https://f4.bcbits.com/img/a1_2.jpg"
       and not site.chosen_cover(file("https://ia1.us.archive.org/1/x.jpg")) and not site.chosen_cover({}))
 
+up = lambda sig: "https://files.s3.amazonaws.com/a/b/gyts.jpg?X-Amz-Date=" + sig
+check("an uploaded picture keeps one address on the site", site.chosen_cover({"Cover": {"files": [{"file": {"url": up("1")}}]}}) == up("1")
+      and covers.public_url(up("1")) == covers.public_url(up("2")) and "Amz" not in covers.public_url(up("1")))
 os.environ.setdefault("NOTION_DATABASE_ID", "test")
 import notion_covers as nc
 rg = lambda title, name, *aliases: {"id": title + "/" + name, "title": title, "artist-credit": [

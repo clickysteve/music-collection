@@ -34,11 +34,17 @@ def key(album):
     return album.get("mbid") or f"{album['artist']}|{album['title']}"
 
 
+def public_url(url):
+    """Links to pictures uploaded to Notion expire within the hour: use our own copy."""
+    return f"https://music.clickysteve.com/covers/{art_id(url)}-l.webp" if "X-Amz-" in url else url
+
+
 def art_id(url):
     """Same artwork, same id, whichever archive.org server or size it is."""
     path = re.sub(r"^https?://[^/]+", "", url)
     if "archive.org" in url and "coverartarchive" not in url:
         path = path.rsplit("/", 1)[-1]
+    path = path.split("?X-Amz-")[0]
     if "bcbits.com" in url:
         path = re.sub(r"_\d+\.", ".", path)
     path = re.sub(r"_thumb\d+|-250$|/\d+x\d+(bb)?(?=\.)", "", path)
@@ -91,10 +97,11 @@ def update_covers(albums):
         # that are left have no artwork (it checks those again every 2 weeks)
         if "coverartarchive.org" in (a.get("cover_url") or ""):
             continue
-        if a.get("cover_url") and key(a) not in seen:
+        url = a.get("_chosen_cover") or a.get("cover_url")
+        if url and key(a) not in seen:
             seen.add(key(a))
-            if not have(key(a), a["cover_url"]):
-                todo[key(a)] = a["cover_url"]
+            if not have(key(a), url):
+                todo[key(a)] = url
     if not todo:
         print("  All covers done.")
         return
