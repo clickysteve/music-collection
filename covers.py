@@ -20,6 +20,8 @@ import colorsys
 import hashlib
 import json
 import re
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
@@ -27,6 +29,8 @@ from pathlib import Path
 SITE_DIR = Path(__file__).parent
 COVERS_DIR = SITE_DIR / "covers"
 COVERS_JSON = SITE_DIR / "covers.json"
+# Wikipedia and Discogs refuse pictures to programs that do not say what they are
+HEADERS = {"User-Agent": "record-collection-covers/1.0"}
 SIZES = (("s", 320, 78), ("l", 1000, 82))
 
 
@@ -89,6 +93,24 @@ def same_picture(a, b):
     return sum(abs(x - y) for x, y in zip(*pixels)) / len(pixels[0]) < 14
 
 
+_wikipedia = threading.Lock()
+
+
+def download(url):
+    """Get a picture. Wikipedia wants them asked for slowly, so those go one by one."""
+    import requests
+    if "wikimedia.org" not in url:
+        return requests.get(url, headers=HEADERS, timeout=20)
+    with _wikipedia:
+        for _ in range(4):
+            r = requests.get(url, headers=HEADERS, timeout=20)
+            wait = r.headers.get("Retry-After", "")
+            time.sleep(min(int(wait) if wait.isdigit() else 10, 30) + 1 if r.status_code == 429 else 2)
+            if r.status_code != 429:
+                break
+        return r
+
+
 def update_covers(albums):
     """Fetch covers for records whose artwork we do not have yet."""
     try:
@@ -115,7 +137,7 @@ def update_covers(albums):
         print("  All covers done.")
         return
     try:
-        import requests
+        import requests  # noqa: F401
         from PIL import Image
     except ImportError:
         print(f"  Pillow not installed: {len(todo)} covers skipped (pip install pillow)")
@@ -128,7 +150,7 @@ def update_covers(albums):
         i = art_id(url)
         for u in candidates(url):
             try:
-                r = requests.get(u, timeout=20)
+                r = download(u)
                 r.raise_for_status()
                 image = Image.open(BytesIO(r.content)).convert("RGB")
             except Exception:

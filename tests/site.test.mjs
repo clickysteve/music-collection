@@ -70,7 +70,7 @@ async function boot(hash = '') {
     await new Promise(r => setTimeout(r, 100));
     if (w.document.querySelectorAll('#grid .card').length > 0) break;
   }
-  await new Promise(r => setTimeout(r, 1200)); // history features settle
+  await new Promise(r => setTimeout(r, 300));
   return { w, errors };
 }
 
@@ -86,12 +86,8 @@ const requiredFields = ['artist', 'title', 'cover_url', 'type'];
 check('albums have required fields', albumsData.cd.concat(albumsData.vinyl)
   .every(a => requiredFields.every(f => f in a)));
 
-const heat = JSON.parse(readFileSync(path.join(ROOT, 'heatmap_data.json'), 'utf8'));
-check('heatmap has months/albums/artists', Array.isArray(heat.months)
-  && Array.isArray(heat.albums) && Array.isArray(heat.artists));
-check('heatmap has _hist_last_ts', typeof heat._hist_last_ts === 'number' && heat._hist_last_ts > 0);
-check('heatmap album entries well-formed', heat.albums.slice(0, 20)
-  .every(e => e.artist && e.title && e.total > 0 && Object.keys(e.months).length > 0));
+check('no play counts or keys left on the site', !/lastfm|last_played|heatmap/i.test(
+  ['albums.json', 'index.html', 'classic/index.html', 'sw.js'].map(f => readFileSync(path.join(ROOT, f), 'utf8')).join('')));
 
 // PWA files
 const manifest = JSON.parse(readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
@@ -121,11 +117,6 @@ w.eval(`currentFilter='vinyl'; applyFiltersAndSort();`);
 check('vinyl filter', w.eval('filteredAlbums.length') === albumsData.vinyl.length);
 w.eval(`currentFilter='all'; currentTypeFilter='EP'; applyFiltersAndSort();`);
 check('type filter narrows', w.eval('filteredAlbums.length') < total && w.eval('filteredAlbums.length') > 0);
-w.eval(`currentTypeFilter='all'; currentListenFilter='never'; applyFiltersAndSort();`);
-const neverCount = w.eval('filteredAlbums.length');
-check('never played filter', neverCount > 0 && neverCount < total);
-w.eval(`currentListenFilter='dusty'; applyFiltersAndSort();`);
-check('dusty filter ⊇ never played', w.eval('filteredAlbums.length') >= neverCount);
 w.eval(`resetAllFilters()`);
 check('reset restores all', w.eval('filteredAlbums.length') === total);
 
@@ -160,12 +151,6 @@ w.eval(`resetAllFilters()`);
 // 4. Sorts
 // ---------------------------------------------------------------------------
 console.log('\n== sorts ==');
-w.eval(`currentSort='least-played'; applyFiltersAndSort();`);
-check('least played ascending', w.eval(
-  '(filteredAlbums[0].lastfm_plays||0) <= (filteredAlbums[filteredAlbums.length-1].lastfm_plays||0)'));
-w.eval(`currentSort='most-played'; applyFiltersAndSort();`);
-check('most played descending', w.eval(
-  '(filteredAlbums[0].lastfm_plays||0) >= (filteredAlbums[filteredAlbums.length-1].lastfm_plays||0)'));
 w.eval(`currentSort='color'; applyFiltersAndSort();`);
 check('colour sort puts coloured first', w.eval('!!filteredAlbums[0].color'));
 w.eval(`currentSort='year-desc'; applyFiltersAndSort();`);
@@ -190,29 +175,17 @@ w.eval('openModal(filteredAlbums[0])');
 check('modal deep link in URL', w.location.hash.includes('album='));
 check('modal shown', w.document.getElementById('modalOverlay').classList.contains('show'));
 
-const restored = await boot('#c=vinyl&sort=year-desc&view=list&ly=dusty');
-check('URL restore: filters+sort+view+ly', restored.w.eval('currentFilter') === 'vinyl'
+const restored = await boot('#c=vinyl&sort=year-desc&view=list');
+check('URL restore: filters+sort+view', restored.w.eval('currentFilter') === 'vinyl'
   && restored.w.eval('currentSort') === 'year-desc'
-  && restored.w.eval('currentView') === 'list'
-  && restored.w.eval('currentListenFilter') === 'dusty', JSON.stringify({
+  && restored.w.eval('currentView') === 'list', JSON.stringify({
   f: restored.w.eval('currentFilter'), s: restored.w.eval('currentSort'),
-  v: restored.w.eval('currentView'), ly: restored.w.eval('currentListenFilter') }));
+  v: restored.w.eval('currentView') }));
 check('URL restore: no errors', restored.errors.length === 0, restored.errors.join('; '));
 
-// ---------------------------------------------------------------------------
-// 6. History-powered panels
-// ---------------------------------------------------------------------------
-console.log('\n== history features ==');
-check('Time Machine years populated', w.document.querySelectorAll('#tmMenu .dropdown-item').length > 10);
-check('This Month button visible', w.document.getElementById('thisMonthBtn').style.display !== 'none');
-check('Year in Review button visible', w.document.getElementById('yirBtn').style.display !== 'none');
-w.document.getElementById('yirBtn').click();
-await new Promise(r => setTimeout(r, 300));
-check('YiR opens with content', w.document.getElementById('yirOverlay').classList.contains('show')
-  && w.document.querySelectorAll('#yirBody .yir-stat-value').length >= 3);
-check('One-Month Wonders populated', w.document.querySelectorAll('#wondersList .yir-row').length > 0);
-check('Comebacks populated', w.document.querySelectorAll('#comebacksList .yir-row').length > 0);
-check('Taste graph rendered', w.document.querySelectorAll('#tasteGraph svg path').length >= 4);
+const old = await boot('#sort=most-played&ly=dusty');
+check('old links to removed views still open', old.errors.length === 0 && old.w.eval('currentSort') === 'artist'
+  && old.w.eval('filteredAlbums.length') === total);
 
 // ---------------------------------------------------------------------------
 // 7. Suggestions + wishlist

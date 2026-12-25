@@ -93,7 +93,7 @@ def genres(albums, label=""):
 site.export_database = lambda db, label, headers: copy.deepcopy(notion["cd" if "CD" in label else "vinyl"])
 un.look_up_metadata, site.resolve_cover_urls, site.itunes_cover_fallback = metadata, art, lambda a, label="": a
 site.fetch_genres, site.extract_dominant_colors = genres, lambda a, label="": a
-site.fetch_track_counts, site.update_rpm_from_albums = lambda a: a, lambda a: None
+site.update_rpm_from_albums = lambda a: None
 covers.update_covers = save_covers
 
 
@@ -227,20 +227,13 @@ check("and is not tried twice in a day", len(fetched) == 1)
 
 reset()
 covers.update_covers = save_covers
-i = next(i for i, a in enumerate(real["vinyl"]) if a.get("lastfm_plays") and a["mbid"])
-notion["vinyl"][i]["mbid"] = ""
-out, d = run()
-check("correcting a match keeps the plays", d["vinyl"][i]["lastfm_plays"] == real["vinyl"][i]["lastfm_plays"]
-      and d["vinyl"][i]["mbid"] != real["vinyl"][i]["mbid"])
-
-reset()
 os.environ.update(DISCOGS_KEY="test", DISCOGS_SECRET="test")
 asked = []
 un.discogs_image = lambda url: asked.append(url) or "https://i.discogs.com/x.jpg"
-bare = next(i for i, a in enumerate(notion["vinyl"]) if covers.key(a) not in real_covers)
+bare = next(i for i, a in enumerate(notion["vinyl"]) if not un.has_cover(a, real_covers))
 notion["vinyl"][bare]["discogs_url"] = "https://www.discogs.com/release/123-Someone"
-other = [a for a in notion["cd"] + notion["vinyl"] if covers.key(a) not in real_covers and "/release/" in a["discogs_url"] or
-         covers.key(a) not in real_covers and "/master/" in a["discogs_url"]]
+other = [a for a in notion["cd"] + notion["vinyl"] if not un.has_cover(a, real_covers)
+         and ("/release/" in a["discogs_url"] or "/master/" in a["discogs_url"])]
 out, d = run()
 check("no artwork but a Discogs link: that picture", d["vinyl"][bare]["cover_url"] == "https://i.discogs.com/x.jpg"
       and len(asked) <= len(other) and not looked_up)
@@ -249,13 +242,6 @@ run()
 check("asked for once", not asked)
 for v in ("DISCOGS_KEY", "DISCOGS_SECRET"):
     del os.environ[v]
-
-reset()
-days = [a["date_added"] for a in real["cd"]]
-i = next(i for i, a in enumerate(real["cd"]) if a.get("lastfm_plays") and days.count(a["date_added"]) == 1)
-notion["cd"][i].update(artist="Corrected", title="Name", mbid="")
-out, d = run()
-check("correcting a misspelt name keeps the plays", d["cd"][i]["lastfm_plays"] == real["cd"][i]["lastfm_plays"])
 
 refusals = []
 mb.SESSION.get = lambda *a, **k: refusals.append(1) or type("R", (), {"status_code": 503, "headers": {}})()

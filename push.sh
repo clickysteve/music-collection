@@ -6,7 +6,7 @@
 #
 # If the push is rejected because the GitHub Action advanced main, this
 # rebases and retries. Conflicts can only happen on the cron's data files
-# (albums.json / heatmap_data.json) — we keep the local version, since the
+# (albums.json) — we keep the local version, since the
 # next run corrects the data anyway.
 cd "$(dirname "$0")"
 MSG="${1:-Update}"
@@ -25,8 +25,8 @@ for attempt in 1 2 3; do
     fi
     echo "Push rejected (cron moved main) — rebasing (attempt $attempt)..."
     if ! git pull --rebase; then
-        git checkout --theirs albums.json heatmap_data.json 2>/dev/null
-        git add albums.json heatmap_data.json 2>/dev/null
+        git checkout --theirs albums.json 2>/dev/null
+        git add albums.json 2>/dev/null
         if ! GIT_EDITOR=true git rebase --continue; then
             echo "Rebase needs manual attention: run 'git status'"
             exit 1

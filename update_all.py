@@ -13,9 +13,7 @@ Usage:
 
 Options:
     --fast              Fast daily refresh: skip the Notion metadata pass, the
-                        RPM pass, and all Last.fm fetches (play counts, track
-                        counts, last-played are reused from albums.json, which
-                        the hourly GitHub Action keeps fresh). Still exports
+                        RPM pass. Still exports
                         from Notion, resolves covers/genres/colours for new
                         albums, and pushes.
     --collection=X      Limit the Notion metadata + RPM passes to one database:
@@ -247,14 +245,6 @@ def page_to_album(page):
     runtime = get_number(props, "Runtime")
     chosen = chosen_cover(props)
 
-    played_prop = props.get("Played!", {})
-    if played_prop.get("type") == "multi_select":
-        played = ", ".join(get_multi_select(props, "Played!"))
-    elif played_prop.get("type") == "select":
-        played = get_select(props, "Played!")
-    else:
-        played = ""
-
     length_prop = props.get("Length", {})
     length = get_formula_string(props, "Length") if length_prop.get("type") == "formula" else get_rich_text(props, "Length")
     if not length and runtime: length = f"{int(runtime)} min"
@@ -268,7 +258,6 @@ def page_to_album(page):
         "mbid": mbid, "mb_url": get_url(props, "MB URL"),
         "discogs_url": get_url(props, "Discogs URL"),
         "scrobble": get_select(props, "Scrobble") or get_rich_text(props, "Scrobble"),
-        "played": played, "last_played": get_date(props, "Last Played"),
         "direct_scrobble_url": get_url(props, "Direct Scrobble"),
         "rpm": get_select(props, "RPM") or "",
         "date_added": page.get("created_time", ""),
@@ -412,7 +401,6 @@ def find_missing_albums(all_albums):
     # Count albums per artist, grouped by normalised name so spelling
     # variants ("The Thermals"/"Thermals", "HEALTH"/"Health") count as one.
     # Owned titles are normalised so near-miss spellings don't look "missing".
-    from update_lastplayed import _fold_accents
 
     def akey(name):
         return _normalize_for_match(_fold_accents(name))
@@ -426,26 +414,9 @@ def find_missing_albums(all_albums):
         artist_display.setdefault(k, a["artist"])
         owned_titles.setdefault(k, set()).add(_normalize_for_match(a["title"]))
 
-    # Candidate artists: top 15 by albums owned + top 15 by listening
-    # (from heatmap_data.json) — the artists you play constantly matter more
-    # than the ones you happen to own a lot of
-    top_owned = [k for k, _ in sorted(artist_counts.items(), key=lambda x: -x[1])[:15]]
-    top_played = []
-    heatmap_file = SITE_DIR / "heatmap_data.json"
-    if heatmap_file.exists():
-        try:
-            hist = json.loads(heatmap_file.read_text(encoding="utf-8"))
-            top_played = [akey(e["artist"]) for e in hist.get("artists", [])
-                          if akey(e.get("artist", "")) in artist_counts][:15]
-        except Exception:
-            pass
-    seen = set()
-    candidates = []
-    for k in top_owned + top_played:
-        if k not in seen:
-            seen.add(k)
-            candidates.append(k)
-    top_artists = [(artist_display[k], artist_counts.get(k, 0)) for k in candidates[:25]]
+    # Candidate artists: the 25 you own most by
+    candidates = [k for k, _ in sorted(artist_counts.items(), key=lambda x: -x[1])[:25]]
+    top_artists = [(artist_display[k], artist_counts.get(k, 0)) for k in candidates]
 
     cache = load_suggestions_cache()
     suggestions = []
@@ -536,51 +507,6 @@ def find_missing_albums(all_albums):
     save_suggestions_cache(cache)
     print(f"  Found suggestions for {len(suggestions)} artists")
     return suggestions
-
-
-def reuse_listening_data(all_albums):
-    """Fast mode: copy lastfm_plays / track_count / last_played from the
-    existing albums.json instead of re-fetching from Last.fm.
-
-    The hourly GitHub Action keeps those fields fresh, so a manual run only
-    needs to carry them over. Anything slightly stale is corrected by its
-    next run.
-    """
-    if not ALBUMS_JSON.exists():
-        print("  No existing albums.json — cannot reuse listening data (run without --fast)")
-        return all_albums
-    try:
-        prev = json.loads(ALBUMS_JSON.read_text(encoding="utf-8"))
-    except Exception as e:
-        print(f"  Could not read existing albums.json ({e}); skipping reuse")
-        return all_albums
-
-    prev_albums = (prev.get("cd") or []) + (prev.get("vinyl") or [])
-    by_mbid = {}
-    by_key = {}
-    for p in prev_albums:
-        if p.get("mbid"):
-            by_mbid.setdefault(p["mbid"], p)
-        key = f"{_normalize_for_match(p.get('artist', ''))}|||{_normalize_for_match(p.get('title', ''))}"
-        by_key.setdefault(key, p)
-
-    reused = 0
-    for a in all_albums:
-        key = f"{_normalize_for_match(a['artist'])}|||{_normalize_for_match(a['title'])}"
-        p = by_mbid.get(a.get("mbid") or "") or by_key.get(key)
-        if not p:
-            continue
-        if p.get("lastfm_plays"):
-            a["lastfm_plays"] = p["lastfm_plays"]
-        if p.get("track_count"):
-            a["track_count"] = p["track_count"]
-        prev_lp = p.get("last_played") or ""
-        cur_lp = a.get("last_played") or ""
-        if prev_lp and prev_lp[:10] > cur_lp[:10]:
-            a["last_played"] = prev_lp
-        reused += 1
-    print(f"  Reused listening data for {reused}/{len(all_albums)} albums from albums.json")
-    return all_albums
 
 
 def check_not_shrunk(old, new, allow=False):
@@ -862,240 +788,9 @@ def itunes_cover_fallback(albums, label=""):
     return albums
 
 
-LASTFM_CACHE_FILE = SITE_DIR / "lastfm_cache.json"
-TRACKCOUNT_CACHE_FILE = SITE_DIR / "trackcount_cache.json"
-LASTPLAYED_CACHE_FILE = SITE_DIR / "lastplayed_cache.json"
-
-
-def load_trackcount_cache():
-    if TRACKCOUNT_CACHE_FILE.exists():
-        try:
-            return json.loads(TRACKCOUNT_CACHE_FILE.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-    return {}
-
-
-def save_trackcount_cache(cache):
-    _save_json_atomic(TRACKCOUNT_CACHE_FILE, cache)
-
-
-def fetch_track_counts(albums):
-    """Fetch track counts per album from Last.fm album.getInfo.
-
-    Caches permanently by MBID in trackcount_cache.json.
-    """
-    import time
-
-    api_key = os.environ.get("LASTFM_API_KEY", "").strip()
-    if not api_key:
-        print("  Skipping track counts: LASTFM_API_KEY not set")
-        return albums
-
-    cache = load_trackcount_cache()
-    to_fetch = []
-
-    for i, a in enumerate(albums):
-        mbid = a.get("mbid", "")
-        if mbid and mbid in cache:
-            albums[i]["track_count"] = cache[mbid]
-        elif mbid:
-            to_fetch.append((i, a))
-
-    if not to_fetch:
-        has_tc = sum(1 for v in cache.values() if v > 0)
-        print(f"  All track counts cached ({has_tc} albums with data)")
-        return albums
-
-    print(f"  Fetching track counts from Last.fm for {len(to_fetch)} albums...")
-    fetched = 0
-
-    from concurrent.futures import ThreadPoolExecutor, as_completed
-
-    def fetch_one(idx, album):
-        try:
-            resp = requests.get("https://ws.audioscrobbler.com/2.0/", params={
-                "method": "album.getInfo",
-                "artist": album.get("artist", ""),
-                "album": album.get("title", ""),
-                "api_key": api_key,
-                "format": "json",
-            }, timeout=10)
-            if resp.status_code == 200:
-                tracks = resp.json().get("album", {}).get("tracks", {}).get("track", [])
-                return idx, album.get("mbid", ""), len(tracks) if tracks else 0
-        except Exception:
-            pass
-        return idx, album.get("mbid", ""), None
-
-    with ThreadPoolExecutor(max_workers=5) as pool:
-        futures = [pool.submit(fetch_one, i, a) for i, a in to_fetch]
-        for fut in as_completed(futures):
-            idx, mbid, track_count = fut.result()
-            if track_count is None:
-                continue
-            cache[mbid] = track_count
-            if track_count:
-                albums[idx]["track_count"] = track_count
-                fetched += 1
-            if fetched % 50 == 0 and fetched > 0:
-                save_trackcount_cache(cache)
-                print(f"    ...{fetched}/{len(to_fetch)}")
-
-    save_trackcount_cache(cache)
-    print(f"  Fetched track counts for {fetched}/{len(to_fetch)} albums")
-    return albums
-
-
-LASTFM_API = "https://ws.audioscrobbler.com/2.0/"
-# Do a full authoritative getTopAlbums pull at most this often; between full
-# pulls, play counts are kept current by tallying only new scrobbles. Any gap
-# longer than this simply triggers a full pull on the next run.
-LASTFM_FULL_REFRESH_SECS = 3 * 86400
-# Skip Last.fm entirely if the cache was touched more recently than this
-# (avoids redundant work when update.sh is run several times in a row).
-LASTFM_FRESH_SECS = 15 * 60
-
-
-def _lastfm_full_pull(api_key, username):
-    """Authoritative all-time play counts via user.getTopAlbums (paginated).
-
-    Returns a dict of normalized "artist|||album" -> playcount.
-    """
-    import time
-    plays = {}
-    page, total_pages = 1, 1
-    while page <= total_pages:
-        try:
-            resp = requests.get(LASTFM_API, params={
-                "method": "user.getTopAlbums", "user": username,
-                "api_key": api_key, "format": "json", "limit": 200, "page": page,
-            }, timeout=15)
-            resp.raise_for_status()
-            top = resp.json().get("topalbums", {})
-            total_pages = int(top.get("@attr", {}).get("totalPages", 1))
-            for a in top.get("album", []):
-                artist = a.get("artist", {}).get("name", "")
-                name = a.get("name", "")
-                key = f"{_normalize_for_match(artist)}|||{_normalize_for_match(name)}"
-                plays[key] = max(plays.get(key, 0), int(a.get("playcount", 0)))
-            if page % 10 == 0 or page == total_pages:
-                print(f"    Page {page}/{total_pages}")
-            page += 1
-            time.sleep(0.3)
-        except Exception as e:
-            print(f"    Error on page {page}: {e}")
-            break
-    return plays
-
-
-def _lastfm_incremental(api_key, username, since_ts):
-    """Tally album-level scrobbles since `since_ts` via user.getRecentTracks.
-
-    Returns (increments dict of normalized key -> count, latest_ts seen).
-    Only new scrobbles are fetched, so this is normally 1-2 small pages.
-    """
-    import time
-    inc, latest = {}, int(since_ts)
-    page, total_pages, max_pages = 1, 1, 500
-    while page <= total_pages and page <= max_pages:
-        try:
-            resp = requests.get(LASTFM_API, params={
-                "method": "user.getRecentTracks", "user": username,
-                "api_key": api_key, "format": "json", "limit": 200,
-                "page": page, "from": int(since_ts),
-            }, timeout=15)
-            resp.raise_for_status()
-            rt = resp.json().get("recenttracks", {})
-            total_pages = int(rt.get("@attr", {}).get("totalPages", 1))
-            for t in rt.get("track", []):
-                if t.get("@attr", {}).get("nowplaying"):
-                    continue
-                artist = t.get("artist", {}).get("#text", "")
-                album = t.get("album", {}).get("#text", "")
-                uts = t.get("date", {}).get("uts", "")
-                if not (artist and album and uts):
-                    continue
-                latest = max(latest, int(uts))
-                key = f"{_normalize_for_match(artist)}|||{_normalize_for_match(album)}"
-                inc[key] = inc.get(key, 0) + 1
-            page += 1
-            time.sleep(0.25)
-        except Exception as e:
-            print(f"    Error on page {page}: {e}")
-            break
-    return inc, latest
-
-
-def fetch_lastfm_data(all_albums):
-    """Attach Last.fm play counts to albums, fetching incrementally.
-
-    Requires LASTFM_API_KEY and LASTFM_USER. A full getTopAlbums pull happens
-    at most every few days; between those, only new scrobbles are counted and
-    added to the cached totals. This turns the old ~55-page pull on every run
-    into a 1-2 page fetch most of the time.
-    """
-    import time
-
-    api_key = os.environ.get("LASTFM_API_KEY", "").strip()
-    username = os.environ.get("LASTFM_USER", "").strip()
-
-    if not api_key or not username:
-        print("  Skipping Last.fm: set LASTFM_API_KEY and LASTFM_USER")
-        return all_albums
-
-    cache = {}
-    if LASTFM_CACHE_FILE.exists():
-        try:
-            cache = json.loads(LASTFM_CACHE_FILE.read_text(encoding="utf-8"))
-        except Exception:
-            cache = {}
-
-    # Migrate legacy cache (raw lowercased keys) to normalized keys once.
-    if cache.get("plays") and cache.get("_schema") != 2:
-        migrated = {}
-        for k, v in cache["plays"].items():
-            parts = k.split("|||")
-            if len(parts) == 2:
-                nk = f"{_normalize_for_match(parts[0])}|||{_normalize_for_match(parts[1])}"
-                migrated[nk] = max(migrated.get(nk, 0), int(v))
-        cache["plays"] = migrated
-        cache["_schema"] = 2
-
-    now = time.time()
-    plays = cache.get("plays", {})
-    full_ts = cache.get("_ts", 0)
-    scan_ts = cache.get("_scan_ts", full_ts or now)
-
-    if plays and now - cache.get("_last_touch", 0) < LASTFM_FRESH_SECS:
-        print("  Using cached Last.fm data (refreshed < 15 min ago)")
-        return _apply_lastfm(all_albums, cache)
-
-    if not plays or now - full_ts >= LASTFM_FULL_REFRESH_SECS:
-        print(f"  Fetching full Last.fm play counts for '{username}'...")
-        plays = _lastfm_full_pull(api_key, username)
-        if plays:
-            cache["plays"] = plays
-            cache["_ts"] = now
-            cache["_scan_ts"] = now
-            print(f"  Last.fm: {len(plays)} albums with play counts (full refresh)")
-        else:
-            print("  Last.fm full pull returned nothing; keeping existing cache")
-    else:
-        print("  Updating Last.fm play counts incrementally (new scrobbles only)...")
-        inc, latest = _lastfm_incremental(api_key, username, scan_ts)
-        added = sum(inc.values())
-        for k, n in inc.items():
-            plays[k] = plays.get(k, 0) + n
-        cache["plays"] = plays
-        cache["_scan_ts"] = latest
-        print(f"  Last.fm: +{added} new scrobbles across {len(inc)} album(s) (incremental)")
-
-    cache["_schema"] = 2
-    cache["_last_touch"] = now
-    _save_json_atomic(LASTFM_CACHE_FILE, cache)
-
-    return _apply_lastfm(all_albums, cache)
+def _fold_accents(s):
+    """Strip diacritics: 'Röyksopp' -> 'Royksopp'."""
+    return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
 
 
 def _normalize_for_match(s):
@@ -1108,241 +803,6 @@ def _normalize_for_match(s):
     # Strip leading articles (the, a, an)
     s = _re.sub(r"^(the|a|an)\s+", "", s)
     return s or _re.sub(r"\s+", "", raw)
-
-
-def _apply_lastfm(albums, cache):
-    """Apply cached Last.fm play counts (keyed by normalized artist|||album).
-
-    Uses the fuzzy AlbumMatcher from update_lastplayed so pressing variants
-    ("Swim (blue)"), EP/promo suffixes and prefix titles all match.
-    """
-    from update_lastplayed import AlbumMatcher
-    from collections import defaultdict
-
-    matcher = AlbumMatcher(albums)
-    matched_plays = defaultdict(int)
-    for key, val in cache.get("plays", {}).items():
-        parts = key.split("|||")
-        if len(parts) == 2:
-            norm_key = matcher.match(parts[0], parts[1])
-            if norm_key:
-                matched_plays[norm_key] += val
-
-    matched = 0
-    for a in albums:
-        norm_key = matcher.match(a["artist"], a["title"]) \
-            or f"{_normalize_for_match(a['artist'])}|||{_normalize_for_match(a['title'])}"
-        plays = matched_plays.get(norm_key, 0)
-        if plays > 0:
-            a["lastfm_plays"] = plays
-            matched += 1
-
-    print(f"  Last.fm matched {matched}/{len(albums)} albums with play counts")
-    return albums
-
-
-def calculate_last_played(all_albums):
-    """Determine last-played dates from Last.fm scrobbles using 50% threshold.
-
-    Paginates through user.getRecentTracks, groups scrobbles by album into
-    sessions (scrobbles within 4 hours of each other), and marks an album as
-    "played" only if 50%+ of its tracks were scrobbled in a session.
-
-    Merges with Notion 'last_played' dates — whichever is more recent wins.
-    Caches results in lastplayed_cache.json.
-    """
-    import time
-    from datetime import datetime, timedelta
-
-    api_key = os.environ.get("LASTFM_API_KEY", "").strip()
-    username = os.environ.get("LASTFM_USER", "").strip()
-
-    if not api_key or not username:
-        print("  Skipping last-played calculation: set LASTFM_API_KEY and LASTFM_USER")
-        return all_albums
-
-    # Load existing last-played cache
-    lp_cache = {}
-    if LASTPLAYED_CACHE_FILE.exists():
-        try:
-            lp_cache = json.loads(LASTPLAYED_CACHE_FILE.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-
-    # Build lookup: normalized album key -> track_count
-    from update_lastplayed import AlbumMatcher
-    matcher = AlbumMatcher(all_albums)
-    album_track_counts = {}
-    album_keys_by_norm = {}  # norm_key -> list of album indices
-    for i, a in enumerate(all_albums):
-        norm_key = f"{_normalize_for_match(a['artist'])}|||{_normalize_for_match(a['title'])}"
-        tc = a.get("track_count", 0)
-        if tc:
-            album_track_counts[norm_key] = tc
-        if norm_key not in album_keys_by_norm:
-            album_keys_by_norm[norm_key] = []
-        album_keys_by_norm[norm_key].append(i)
-
-    # Determine how far back to scan — if we have cached data, only go back
-    # to 1 day before the last scan timestamp to catch anything new
-    last_scan_ts = lp_cache.get("_last_scan_ts", 0)
-    scan_from = None
-    if last_scan_ts:
-        # Go back 1 day before last scan to catch stragglers
-        scan_from = int(last_scan_ts) - 86400
-
-    print(f"  Fetching scrobbles for last-played calculation...")
-    if scan_from:
-        print(f"    Scanning from {datetime.utcfromtimestamp(scan_from).strftime('%Y-%m-%d')}")
-
-    # Paginate through getRecentTracks
-    all_scrobbles = []  # list of (timestamp, norm_artist, norm_album, track_name)
-    page = 1
-    total_pages = 1
-    max_pages = 500  # safety cap
-
-    while page <= total_pages and page <= max_pages:
-        try:
-            params = {
-                "method": "user.getRecentTracks",
-                "user": username,
-                "api_key": api_key,
-                "format": "json",
-                "limit": 200,
-                "page": page,
-            }
-            if scan_from:
-                params["from"] = scan_from
-
-            resp = requests.get("https://ws.audioscrobbler.com/2.0/",
-                                params=params, timeout=15)
-            resp.raise_for_status()
-            data = resp.json()
-
-            rt = data.get("recenttracks", {})
-            total_pages = int(rt.get("@attr", {}).get("totalPages", 1))
-            tracks = rt.get("track", [])
-
-            for t in tracks:
-                # Skip "now playing" entries (no date)
-                if t.get("@attr", {}).get("nowplaying"):
-                    continue
-                artist = t.get("artist", {}).get("#text", "")
-                album_name = t.get("album", {}).get("#text", "")
-                track_name = t.get("name", "")
-                date_uts = t.get("date", {}).get("uts", "")
-
-                if artist and album_name and date_uts:
-                    ts = int(date_uts)
-                    # Only collect scrobbles for albums in our collection
-                    # (fuzzy match: pressing variants, EP suffixes, prefixes)
-                    norm_key = matcher.match(artist, album_name)
-                    if norm_key:
-                        all_scrobbles.append((ts, norm_key, _normalize_for_match(track_name)))
-
-            if page % 10 == 0:
-                print(f"    Page {page}/{total_pages} ({len(all_scrobbles)} relevant scrobbles)")
-            page += 1
-            time.sleep(0.25)
-
-        except Exception as e:
-            print(f"    Error on page {page}: {e}")
-            break
-
-    print(f"  Collected {len(all_scrobbles)} relevant scrobbles across {page-1} pages")
-
-    if not all_scrobbles:
-        # Still apply any cached + Notion dates
-        _apply_last_played(all_albums, lp_cache)
-        return all_albums
-
-    # Group scrobbles by album, then into sessions (4-hour window)
-    SESSION_GAP = 4 * 3600  # 4 hours
-
-    # Sort by album key then timestamp
-    from collections import defaultdict
-    scrobbles_by_album = defaultdict(list)
-    for ts, norm_key, track_name in all_scrobbles:
-        scrobbles_by_album[norm_key].append((ts, track_name))
-
-    # For each album, find sessions where 50%+ tracks were played
-    new_last_played = {}  # norm_key -> ISO date string of most recent qualifying session
-
-    for norm_key, scrobbles in scrobbles_by_album.items():
-        track_count = album_track_counts.get(norm_key, 0)
-        if not track_count:
-            # No track count data — fall back to "any scrobble counts"
-            threshold = 1
-        else:
-            threshold = max(1, (track_count + 1) // 2)  # ceil(50%)
-
-        # Sort by timestamp descending (newest first)
-        scrobbles.sort(key=lambda x: -x[0])
-
-        # Walk through scrobbles and group into sessions
-        sessions = []
-        current_session = []
-
-        for ts, track_name in scrobbles:
-            if not current_session:
-                current_session = [(ts, track_name)]
-            elif current_session[-1][0] - ts <= SESSION_GAP:
-                current_session.append((ts, track_name))
-            else:
-                sessions.append(current_session)
-                current_session = [(ts, track_name)]
-        if current_session:
-            sessions.append(current_session)
-
-        # Check each session (newest first) for 50% threshold
-        for session in sessions:
-            unique_tracks = len(set(tn for _, tn in session))
-            if unique_tracks >= threshold:
-                # This session qualifies — take the newest timestamp
-                session_date = datetime.utcfromtimestamp(session[0][0]).strftime("%Y-%m-%d")
-                new_last_played[norm_key] = session_date
-                break  # Only need the most recent qualifying session
-
-    print(f"  Found qualifying listens for {len(new_last_played)} albums (50%+ threshold)")
-
-    # Merge into cache: keep whichever date is newer
-    existing_dates = lp_cache.get("dates", {})
-    for norm_key, date_str in new_last_played.items():
-        existing = existing_dates.get(norm_key, "")
-        if not existing or date_str > existing:
-            existing_dates[norm_key] = date_str
-
-    lp_cache["dates"] = existing_dates
-    lp_cache["_last_scan_ts"] = time.time()
-    _save_json_atomic(LASTPLAYED_CACHE_FILE, lp_cache)
-
-    _apply_last_played(all_albums, lp_cache)
-    return all_albums
-
-
-def _apply_last_played(albums, lp_cache):
-    """Apply last-played dates to albums. Uses scrobble data from cache,
-    merged with Notion last_played — whichever is more recent wins."""
-    dates = lp_cache.get("dates", {})
-    applied = 0
-
-    for a in albums:
-        norm_key = f"{_normalize_for_match(a['artist'])}|||{_normalize_for_match(a['title'])}"
-        scrobble_date = dates.get(norm_key, "")
-        notion_date = a.get("last_played", "")
-
-        # Pick whichever is more recent
-        best_date = ""
-        if scrobble_date and notion_date:
-            best_date = max(scrobble_date, notion_date)
-        else:
-            best_date = scrobble_date or notion_date
-
-        if best_date:
-            a["last_played"] = best_date
-            applied += 1
-
-    print(f"  Applied last-played dates to {applied}/{len(albums)} albums")
 
 
 DESCRIPTION_CACHE_FILE = SITE_DIR / "description_cache.json"
@@ -1613,19 +1073,7 @@ def export_to_site(fast=False, collection="both", allow_fewer=False):
     update_covers(cd + vinyl)
     _mark("Colours")
 
-    # Listening data: fetched from Last.fm on full runs, reused from the
-    # cron-maintained albums.json on --fast runs
     all_albums = cd + vinyl
-    if fast:
-        all_albums = reuse_listening_data(all_albums)
-        _mark("Listening data (reused)")
-    else:
-        all_albums = fetch_lastfm_data(all_albums)
-        _mark("Last.fm play counts")
-        all_albums = fetch_track_counts(all_albums)
-        _mark("Track counts")
-        all_albums = calculate_last_played(all_albums)
-        _mark("Last played")
     all_albums = generate_ai_descriptions(all_albums)
     _mark("AI descriptions")
     # Re-split after enrichment
@@ -1664,7 +1112,7 @@ def _run(cmd, **kwargs):
 
 
 def git_pull():
-    """Start from what is on GitHub, which adds records and listening data by itself."""
+    """Start from what is on GitHub, which adds records by itself."""
     before = _run(["git", "rev-parse", "HEAD"]).stdout
     _run(["git", "fetch", "origin"])
     pull = _run(["git", "merge", "--ff-only", "origin/main"])
@@ -1687,8 +1135,8 @@ def git_push():
     # nearly was) pushes an import error to GitHub Pages and breaks the build.
     # Only files that exist: one missing name makes git add none of them.
     files = ["index.html", "classic/index.html", "albums.json",
-             "heatmap_data.json", "covers.json", "covers", "covers.py",
-             "update_all.py", "update_new.py", "update_rpm.py", "update_lastplayed.py",
+             "covers.json", "covers", "covers.py",
+             "update_all.py", "update_new.py", "update_rpm.py",
              "export_notion.py", "notion_covers.py", "mb_client.py"]
     _run(["git", "add", *[f for f in files if (SITE_DIR / f).exists()]], check=False)
 
@@ -1708,8 +1156,8 @@ def git_push():
             return
 
         # Push rejected: origin moved on while we were building, either from the
-        # GitHub Action (listening data) or a change to the site itself. Our
-        # album and listening data is fresher, so keep that. Take everything
+        # GitHub Action (new records) or a change to the site itself. Our
+        # album data is fresher, so keep that. Take everything
         # else from origin: never use "merge -s ours" here, it silently throws
         # away site changes made elsewhere.
         print("  Push rejected; remote advanced. Merging (keeping local data)...")
@@ -1717,7 +1165,6 @@ def git_push():
         merge = _run(["git", "merge", "-X", "ours", "--no-ff", "--no-commit", "origin/main"])
         if merge.returncode == 0:
             _run(["git", "checkout", "HEAD", "--", "albums.json"])
-            _run(["git", "checkout", "origin/main", "--", "heatmap_data.json"])
             merge = _run(["git", "commit", "--no-edit",
                           "-m", "Merge remote updates (keep local album data)"])
         else:

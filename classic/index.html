@@ -467,11 +467,6 @@
             border-color: var(--accent);
             box-shadow: 0 8px 20px rgba(29, 185, 84, 0.2);
         }
-        /* When heatmap is on, suppress the green hover entirely */
-        .heatmap-active .card:hover {
-            border-color: var(--border) !important;
-            box-shadow: none !important;
-        }
 
         .card:focus-visible {
             outline: 2px solid var(--accent);
@@ -501,8 +496,6 @@
             opacity: 1;
         }
 
-
-
         .card:hover .card-image {
             transform: scale(1.05);
         }
@@ -518,12 +511,6 @@
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-        }
-
-
-        /* Heatmap glow on cards */
-        .heatmap-active .card {
-            transition: box-shadow 0.4s ease, border-color 0.4s ease, opacity 0.4s ease;
         }
 
         .card-content-vinyl {
@@ -556,12 +543,6 @@
         .card-runtime {
             font-size: 11px;
             color: var(--text-dim);
-            opacity: 0.8;
-        }
-
-        .card-plays {
-            font-size: 10px;
-            color: var(--accent);
             opacity: 0.8;
         }
 
@@ -1275,65 +1256,10 @@
         }
 
         /* Suggestions */
-        /* ======== IN ROTATION ======== */
-        .in-rotation {
-            padding: 0 16px 12px;
-            overflow: hidden;
-        }
-        .in-rotation-scroll {
-            display: flex;
-            gap: 12px;
-            overflow-x: auto;
-            scrollbar-width: none;
-            -ms-overflow-style: none;
-            padding-bottom: 4px;
-        }
-        .in-rotation-scroll::-webkit-scrollbar { display: none; }
-        .in-rotation-item {
-            flex-shrink: 0;
-            width: 110px;
-            cursor: pointer;
-            text-align: center;
-            transition: transform 0.2s;
-        }
-        .in-rotation-item:hover { transform: translateY(-3px); }
-        .in-rotation-cover {
-            width: 110px;
-            height: 110px;
-            border-radius: 6px;
-            object-fit: cover;
-            background: var(--surface-2);
-            border: 1px solid var(--border);
-        }
-        .in-rotation-artist {
-            font-size: 10px;
-            color: var(--text-dim);
-            margin-top: 6px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .in-rotation-album {
-            font-size: 11px;
-            font-weight: 600;
-            color: var(--text);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .in-rotation-date {
-            font-size: 9px;
-            color: var(--text-dim);
-            opacity: 0.6;
-        }
-        @media (max-width: 600px) {
-            .in-rotation-item { width: 80px; }
-            .in-rotation-cover { width: 80px; height: 80px; }
-            .in-rotation-scroll { gap: 8px; }
-        }
+        @media (max-width: 600px) {        }
 
-        /* Heatmap button */
-        .heatmap-btn {
+        /* Artwork button */
+        .art-btn {
             background: none;
             border: 1px solid var(--border);
             color: var(--vinyl-color);
@@ -1342,8 +1268,8 @@
             cursor: pointer;
             transition: all 0.2s;
         }
-        .heatmap-btn:hover { border-color: var(--vinyl-color); background: rgba(232, 135, 58, 0.1); }
-        .heatmap-btn.active { border-color: var(--vinyl-color); background: var(--vinyl-color); color: #000; }
+        .art-btn:hover { border-color: var(--vinyl-color); background: rgba(232, 135, 58, 0.1); }
+        .art-btn.active { border-color: var(--vinyl-color); background: var(--vinyl-color); color: #000; }
         .art-only-btn { color: var(--accent); }
         .art-only-btn:hover { border-color: var(--accent); background: rgba(29, 185, 84, 0.1); }
         .art-only-btn.active { border-color: var(--accent); background: var(--accent); color: #000; }
@@ -1353,38 +1279,6 @@
         .art-only .card:hover { border-color: var(--accent); }
         .art-only .card-content { display: none; }
         .art-only .card-image-wrapper { border-radius: 2px; }
-
-        .heatmap-grid {
-            display: grid;
-            gap: 1px;
-            font-size: 10px;
-        }
-        .heatmap-label {
-            text-align: right;
-            padding-right: 8px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            color: var(--text-dim);
-            line-height: 16px;
-            max-width: 180px;
-        }
-        .heatmap-cell {
-            width: 100%;
-            height: 14px;
-            border-radius: 2px;
-            min-width: 3px;
-        }
-        .heatmap-month-labels {
-            display: contents;
-        }
-        .heatmap-month-label {
-            font-size: 8px;
-            color: var(--text-dim);
-            text-align: center;
-            transform: rotate(-45deg);
-            white-space: nowrap;
-        }
 
         .suggestions-btn {
             background: none;
@@ -1767,227 +1661,8 @@
             }
         }
 
-        /* Now Spinning banner */
-        .now-spinning {
-            display: none;
-            align-items: center;
-            gap: 12px;
-            margin: 14px auto 2px;
-            max-width: 620px;
-            padding: 10px 16px;
-            background: var(--surface-1);
-            border: 1px solid var(--border);
-            border-radius: 14px;
-        }
-        .now-spinning.show { display: flex; }
-        .now-spinning.clickable { cursor: pointer; transition: border-color 0.2s; }
-        .now-spinning.clickable:hover { border-color: var(--accent); }
-        .now-spinning-disc {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            flex-shrink: 0;
-            background: repeating-radial-gradient(circle at center, #181818 0 2px, #232323 2px 4px);
-            border: 1px solid var(--border);
-            overflow: hidden;
-            position: relative;
-            animation: spin-disc 3s linear infinite;
-        }
-        .now-spinning-disc img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            border-radius: 50%;
-        }
-        .now-spinning-disc::after {
-            content: '';
-            position: absolute;
-            top: 50%; left: 50%;
-            width: 8px; height: 8px;
-            margin: -4px 0 0 -4px;
-            border-radius: 50%;
-            background: var(--bg);
-            border: 1px solid rgba(255,255,255,0.25);
-        }
         @keyframes spin-disc { to { transform: rotate(360deg); } }
-        @media (prefers-reduced-motion: reduce) {
-            .now-spinning-disc { animation: none; }
-        }
-        .now-spinning-text { min-width: 0; }
-        .now-spinning-label {
-            font-size: 10px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            color: var(--accent);
-        }
-        .now-spinning-track {
-            font-size: 13px;
-            font-weight: 600;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .now-spinning-album {
-            font-size: 12px;
-            color: var(--text-dim);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        /* This Month in History */
-        .this-month-intro {
-            font-size: 12px;
-            color: var(--text-dim);
-            margin-bottom: 10px;
-        }
-        .in-rotation-plays {
-            font-size: 11px;
-            color: var(--vinyl-color);
-            font-weight: 600;
-        }
-
-        /* Year in Review */
-        .yir-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.85);
-            backdrop-filter: blur(6px);
-            z-index: 1000;
-            display: none;
-            align-items: flex-start;
-            justify-content: center;
-            padding: 4vh 16px;
-            overflow-y: auto;
-        }
-        .yir-overlay.show { display: flex; }
-        .yir-modal {
-            background: var(--surface-1);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            max-width: 720px;
-            width: 100%;
-            padding: 24px;
-            position: relative;
-            margin-bottom: 4vh;
-        }
-        .yir-header h2 {
-            font-size: 20px;
-            letter-spacing: -0.5px;
-            margin-bottom: 12px;
-        }
-        .yir-years {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-            margin-bottom: 18px;
-        }
-        .yir-year-chip {
-            font-size: 12px;
-            font-weight: 600;
-            padding: 4px 12px;
-            border-radius: 14px;
-            background: var(--surface-2);
-            border: 1px solid var(--border);
-            color: var(--text-dim);
-            cursor: pointer;
-            transition: all 0.15s;
-        }
-        .yir-year-chip:hover { border-color: var(--accent); color: var(--text); }
-        .yir-year-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-        .yir-summary {
-            display: flex;
-            gap: 24px;
-            flex-wrap: wrap;
-            margin-bottom: 20px;
-        }
-        .yir-stat-value {
-            font-size: 22px;
-            font-weight: 700;
-            color: var(--accent);
-        }
-        .yir-stat-label {
-            font-size: 11px;
-            color: var(--text-dim);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        .yir-section-title {
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--text-dim);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin: 18px 0 10px;
-        }
-        .yir-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 6px 8px;
-            border-radius: 8px;
-            margin: 0 -8px;
-        }
-        .yir-row.clickable { cursor: pointer; }
-        .yir-row.clickable:hover { background: var(--surface-2); }
-        .yir-row-cover {
-            width: 36px;
-            height: 36px;
-            border-radius: 4px;
-            object-fit: cover;
-            flex-shrink: 0;
-            background: var(--surface-2);
-        }
-        .yir-row-title {
-            font-size: 13px;
-            font-weight: 600;
-            min-width: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-        .yir-row-sub {
-            font-size: 11px;
-            color: var(--text-dim);
-        }
-        .yir-row-plays {
-            margin-left: auto;
-            font-size: 12px;
-            color: var(--text-dim);
-            flex-shrink: 0;
-        }
-        .yir-month-bars {
-            display: flex;
-            align-items: flex-end;
-            gap: 4px;
-            height: 80px;
-        }
-        .yir-month-bar-wrap {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 4px;
-            height: 100%;
-            justify-content: flex-end;
-        }
-        .yir-month-bar {
-            width: 100%;
-            max-width: 28px;
-            background: var(--accent);
-            border-radius: 3px 3px 0 0;
-            opacity: 0.85;
-        }
-        .yir-month-label {
-            font-size: 9px;
-            color: var(--text-dim);
-        }
-        .yir-empty {
-            color: var(--text-dim);
-            font-size: 13px;
-            padding: 12px 0;
-        }
+        @media (prefers-reduced-motion: reduce) {        }
 
         /* What Am I Missing — album suggestion cards */
         .sugg-artist { margin-bottom: 20px; }
@@ -2101,16 +1776,6 @@
             .dropdown-menu {
                 max-width: calc(100vw - 24px);
             }
-            .yir-modal {
-                padding: 16px;
-            }
-            .yir-summary {
-                gap: 14px;
-            }
-            .now-spinning {
-                margin-left: 12px;
-                margin-right: 12px;
-            }
             .sugg-ratio-artist {
                 min-width: 110px;
             }
@@ -2206,9 +1871,6 @@
                 <button class="dropdown-item" data-sort="color">Colour</button>
                 <button class="dropdown-item" data-sort="year-desc">Year (New First)</button>
                 <button class="dropdown-item" data-sort="year-asc">Year (Old First)</button>
-                <button class="dropdown-item" data-sort="recently-played">Recently Played</button>
-                <button class="dropdown-item" data-sort="most-played">Most Scrobbled</button>
-                <button class="dropdown-item" data-sort="least-played">Least Played</button>
                 <button class="dropdown-item" data-sort="added-desc">Recently Added</button>
                 <button class="dropdown-item" data-sort="added-asc">Oldest Added</button>
             </div>
@@ -2228,18 +1890,6 @@
                 <button class="dropdown-item" data-time="60">1 hour or less</button>
                 <button class="dropdown-item" data-time="90">90 min or less</button>
                 <button class="dropdown-item" data-time="120">2 hours or less</button>
-            </div>
-        </div>
-
-        <div class="dropdown">
-            <button class="dropdown-btn" id="tmBtn" aria-label="Time machine — filter by listening history">
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" stroke="currentColor" stroke-width="1.2"/><path d="M7 4V7L4.5 8.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M1 7H2M12 7H13" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
-                Time Machine
-            </button>
-            <div class="dropdown-menu genre-dropdown" id="tmMenu">
-                <button class="dropdown-item active" data-listen="all">All albums</button>
-                <button class="dropdown-item" data-listen="never">Never played</button>
-                <button class="dropdown-item" data-listen="dusty">Gathering dust (1 yr+)</button>
             </div>
         </div>
 
@@ -2266,12 +1916,8 @@
             </button>
         </div>
 
-        <button class="heatmap-btn art-only-btn" id="artOnlyBtn" aria-label="Artwork only mode" title="Artwork only">
+        <button class="art-btn art-only-btn" id="artOnlyBtn" aria-label="Artwork only mode" title="Artwork only">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="14" height="14" rx="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="5.5" cy="5.5" r="1.5" fill="currentColor" opacity="0.6"/><path d="M1 12l4-4 2.5 2.5L11 7l4 5H1z" fill="currentColor" opacity="0.4"/></svg>
-        </button>
-
-        <button class="heatmap-btn" id="heatmapBtn" aria-label="Toggle scrobble heatmap" title="Scrobble heatmap">
-            <svg width="16" height="18" viewBox="0 0 16 18" fill="none"><path d="M8 1C8 1 3 6.5 3 10.5C3 14 5.2 17 8 17C10.8 17 13 14 13 10.5C13 6.5 8 1 8 1Z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/><path d="M8 9C8 9 6 11 6 12.5C6 14 6.9 15 8 15C9.1 15 10 14 10 12.5C10 11 8 9 8 9Z" fill="currentColor" opacity="0.6"/></svg>
         </button>
 
         <div class="size-slider-group" id="sizeSliderGroup">
@@ -2302,32 +1948,17 @@
 
     <!-- Main Container -->
     <div class="container">
-        <div class="now-spinning" id="nowSpinning"></div>
         <div class="stats-bar" id="statsBar">
             <div class="stat-item"><span class="stat-value" id="statTotal">0</span><span class="stat-label">Albums</span></div>
             <div class="stat-item"><span class="stat-value" id="statRuntime">0h</span><span class="stat-label">Total Runtime</span></div>
-            <div class="stat-item"><span class="stat-value" id="statPlayed">0</span><span class="stat-label">Played</span></div>
-            <div class="stat-item"><span class="stat-value" id="statUnplayed">0</span><span class="stat-label">Unplayed</span></div>
             <div class="stat-item"><span class="stat-value" id="statOldest">—</span><span class="stat-label">Oldest</span></div>
             <div class="stat-item"><span class="stat-value" id="statNewest">—</span><span class="stat-label">Newest</span></div>
             <div class="stat-item"><span class="stat-value" id="statDecade">—</span><span class="stat-label">Top Decade</span></div>
             <div class="stat-item"><span class="stat-value" id="statTopYear">—</span><span class="stat-label">Top Year</span></div>
         </div>
         <div style="text-align:center;padding:4px 0 8px;display:flex;justify-content:center;gap:10px;">
-            <button class="stats-expand-btn" id="inRotationBtn" style="display:none;">In Rotation <span class="chevron">&#9660;</span></button>
-            <button class="stats-expand-btn" id="thisMonthBtn" style="display:none;">This Month in History <span class="chevron">&#9660;</span></button>
-            <button class="stats-expand-btn" id="yirBtn" style="display:none;">Year in Review</button>
             <button class="stats-expand-btn" id="statsExpandBtn">More Stats <span class="chevron">&#9660;</span></button>
             <button class="suggestions-btn" id="suggestionsBtn" style="display:none;">What am I missing?</button>
-        </div>
-        <div class="in-rotation" id="inRotation" style="display:none;">
-            <div class="in-rotation-scroll" id="inRotationScroll"></div>
-        </div>
-        <div class="in-rotation" id="thisMonthPanel" style="display:none;">
-            <div class="this-month-intro" id="thisMonthIntro" style="display:none;"></div>
-            <div class="in-rotation-scroll" id="thisMonthScroll" style="display:none;"></div>
-            <div class="this-month-intro" id="annivIntro" style="display:none;margin-top:14px;"></div>
-            <div class="in-rotation-scroll" id="annivScroll" style="display:none;"></div>
         </div>
         <div class="suggestions-panel" id="suggestionsPanel"></div>
         <div class="stats-detail" id="statsDetail">
@@ -2356,37 +1987,9 @@
                     <div class="stats-section-title">Top Genres</div>
                     <div class="type-breakdown" id="genreBreakdown"></div>
                 </div>
-                <div class="stats-section" id="mostPlayedSection" style="display:none;">
-                    <div class="stats-section-title">Most Played</div>
-                    <div class="top-artists" id="mostPlayed"></div>
-                </div>
-                <div class="stats-section" id="mostNeglectedSection" style="display:none;">
-                    <div class="stats-section-title">Most Neglected</div>
-                    <div class="top-artists" id="mostNeglected"></div>
-                </div>
-                <div class="stats-section" id="compatSection" style="display:none;grid-column: 1 / -1;">
-                    <div class="stats-section-title">Collection vs Listening</div>
-                    <div id="compatScores"></div>
-                </div>
                 <div class="stats-section" id="collectorSection" style="grid-column: 1 / -1;">
                     <div class="stats-section-title">Full Set (CD &amp; Vinyl)</div>
                     <div id="collectorList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
-                </div>
-                <div class="stats-section" id="tasteSection" style="display:none;grid-column: 1 / -1;">
-                    <div class="stats-section-title">Taste Over Time</div>
-                    <p style="font-size:12px;color:var(--text-dim);margin-bottom:12px;">Share of your collection listening by genre, per year</p>
-                    <div id="tasteGraph"></div>
-                    <div id="tasteLegend" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;"></div>
-                </div>
-                <div class="stats-section" id="wondersSection" style="display:none;">
-                    <div class="stats-section-title">One-Month Wonders</div>
-                    <p style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">Albums you burned through in a single month</p>
-                    <div id="wondersList"></div>
-                </div>
-                <div class="stats-section" id="comebacksSection" style="display:none;">
-                    <div class="stats-section-title">Comebacks</div>
-                    <p style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">Rediscovered after years on the shelf</p>
-                    <div id="comebacksList"></div>
                 </div>
                 <div class="stats-section" id="exploreSection" style="grid-column: 1 / -1;">
                     <div class="stats-section-title">Artists to Explore</div>
@@ -2433,7 +2036,6 @@
             <div class="random-pick-label">You should listen to...</div>
             <div class="random-pick-title" id="pickTitle"></div>
             <div class="random-pick-meta" id="pickMeta"></div>
-            <div class="random-pick-reason" id="pickReason" style="font-size:12px;color:var(--accent);margin-top:6px;min-height:18px;"></div>
             <div class="random-pick-actions">
                 <button class="pick-again-btn" id="pickAgainBtn">Pick Another</button>
                 <button class="pick-close-btn" id="pickCloseBtn">Close</button>
@@ -2441,18 +2043,6 @@
         </div>
     </div>
 
-
-    <!-- Year in Review Overlay -->
-    <div class="yir-overlay" id="yirOverlay">
-        <div class="yir-modal" role="dialog" aria-labelledby="yirTitle" aria-modal="true">
-            <button class="modal-close" id="yirClose" aria-label="Close year in review">&times;</button>
-            <div class="yir-header">
-                <h2 id="yirTitle">Year in Review</h2>
-                <div class="yir-years" id="yirYears"></div>
-            </div>
-            <div class="yir-body" id="yirBody"></div>
-        </div>
-    </div>
 
     <!-- Modal -->
     <div class="modal-overlay" id="modalOverlay">
@@ -2478,14 +2068,6 @@
                     <div class="metadata-item">
                         <div class="metadata-label">Type</div>
                         <div class="metadata-value" id="modalTypeValue"></div>
-                    </div>
-                    <div class="metadata-item">
-                        <div class="metadata-label">Last Played</div>
-                        <div class="metadata-value" id="modalLastPlayed"></div>
-                    </div>
-                    <div class="metadata-item" id="modalScrobblesItem" style="display:none;">
-                        <div class="metadata-label">Scrobbles</div>
-                        <div class="metadata-value" id="modalScrobbles"></div>
                     </div>
                 </div>
 
@@ -2539,49 +2121,6 @@
             svg.appendChild(circle);
             svg.appendChild(note1);
             svg.appendChild(note2);
-            return svg;
-        }
-
-        function fmtDate(dateStr) {
-            if (!dateStr) return "Never played!";
-            try {
-                const date = new Date(dateStr);
-                if (isNaN(date.getTime())) return "Never played!";
-                return date.toLocaleDateString('en-GB', {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric'
-                });
-            } catch {
-                return "Never played!";
-            }
-        }
-
-        function createPlayedIcon(played) {
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            svg.setAttribute('width', '16');
-            svg.setAttribute('height', '16');
-            svg.setAttribute('viewBox', '0 0 16 16');
-            svg.setAttribute('fill', 'none');
-
-            const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-            circle.setAttribute('cx', '8');
-            circle.setAttribute('cy', '8');
-            circle.setAttribute('r', '7');
-            circle.setAttribute('stroke', 'currentColor');
-            circle.setAttribute('stroke-width', '1');
-
-            if (played) {
-                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                path.setAttribute('d', 'M6 8.5L7.5 10L10.5 6');
-                path.setAttribute('stroke', 'currentColor');
-                path.setAttribute('stroke-width', '1.5');
-                path.setAttribute('stroke-linecap', 'round');
-                path.setAttribute('stroke-linejoin', 'round');
-                svg.appendChild(path);
-            }
-
-            svg.appendChild(circle);
             return svg;
         }
 
@@ -2751,23 +2290,6 @@
                 result = result.filter(a => a.runtime && a.runtime <= currentTimeFilter);
             }
 
-            // Filter by listening history (Time Machine)
-            if (currentListenFilter !== 'all') {
-                if (currentListenFilter === 'never') {
-                    result = result.filter(a => !a.lastfm_plays && !a.last_played && !a.played);
-                } else if (currentListenFilter === 'dusty') {
-                    const cutoff = Date.now() - 365 * 86400000;
-                    result = result.filter(a => {
-                        if (!a.last_played) return true;
-                        const t = new Date(a.last_played).getTime();
-                        return isNaN(t) || t < cutoff;
-                    });
-                } else if (listenYearMap && listenYearMap[currentListenFilter]) {
-                    const set = listenYearMap[currentListenFilter];
-                    result = result.filter(a => set.has(normKey(a.artist, a.title)));
-                }
-            }
-
             // Filter by year
             if (currentYearFilter !== 'all') {
                 if (currentYearFilter === 'decade') {
@@ -2847,21 +2369,6 @@
                     break;
                 case 'year-asc':
                     result.sort((a, b) => a.year - b.year);
-                    break;
-                case 'recently-played':
-                    result.sort((a, b) => {
-                        const aDate = a.last_played ? new Date(a.last_played).getTime() : -1;
-                        const bDate = b.last_played ? new Date(b.last_played).getTime() : -1;
-                        return bDate - aDate;
-                    });
-                    break;
-                case 'most-played':
-                    result.sort((a, b) => (b.lastfm_plays || 0) - (a.lastfm_plays || 0));
-                    break;
-                case 'least-played':
-                    // Never played first, then ascending play counts
-                    result.sort((a, b) => (a.lastfm_plays || 0) - (b.lastfm_plays || 0)
-                        || a.artist.localeCompare(b.artist));
                     break;
                 case 'added-desc':
                     result.sort((a, b) => {
@@ -2951,14 +2458,6 @@
             content.appendChild(title);
             content.appendChild(meta);
             content.appendChild(yearRuntime);
-
-            // Last.fm play count
-            if (album.lastfm_plays) {
-                const plays = document.createElement('div');
-                plays.className = 'card-plays';
-                plays.textContent = `${album.lastfm_plays} scrobble${album.lastfm_plays !== 1 ? 's' : ''}`;
-                content.appendChild(plays);
-            }
 
             // Genre chips
             if (album.genres && album.genres.length) {
@@ -3112,9 +2611,6 @@
             if (document.getElementById('statsDetail').classList.contains('open')) {
                 updateDetailedStats();
             }
-            if (heatmapActive && currentView === 'grid') {
-                requestAnimationFrame(applyHeatmap);
-            }
         }
 
         function renderListView() {
@@ -3209,7 +2705,7 @@
                     // Tooltip
                     const tooltip = document.createElement('div');
                     tooltip.className = 'spine-tooltip';
-                    tooltip.innerHTML = `<div class="tt-artist">${album.artist}</div><div class="tt-title">${album.title}</div><div style="font-size:11px;color:var(--text-dim);">${album.year || ''} · ${album.collection.toUpperCase()}${album.lastfm_plays ? ' · ' + album.lastfm_plays + ' plays' : ''}</div>`;
+                    tooltip.innerHTML = `<div class="tt-artist">${album.artist}</div><div class="tt-title">${album.title}</div><div style="font-size:11px;color:var(--text-dim);">${album.year || ''} · ${album.collection.toUpperCase()}</div>`;
                     spine.appendChild(tooltip);
 
                     // Cover preview (shown when pulled)
@@ -3302,11 +2798,6 @@
             const hours = Math.floor(totalMin / 60);
             const mins = Math.round(totalMin % 60);
             document.getElementById('statRuntime').textContent = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
-
-            // Played / unplayed (count Notion "played" field OR any Last.fm scrobbles)
-            const played = albums.filter(a => a.played || a.lastfm_plays).length;
-            document.getElementById('statPlayed').textContent = played;
-            document.getElementById('statUnplayed').textContent = albums.length - played;
 
             // Oldest / newest year
             const years = albums.map(a => a.year).filter(y => y && y > 0);
@@ -3572,131 +3063,6 @@
                 genreEl.appendChild(chip);
             });
 
-            // ---- Last.fm: Most Played & Most Neglected ----
-            const hasLastfm = albums.some(a => a.lastfm_plays);
-            const mpSection = document.getElementById('mostPlayedSection');
-            const mnSection = document.getElementById('mostNeglectedSection');
-
-            if (hasLastfm) {
-                mpSection.style.display = '';
-                mnSection.style.display = '';
-
-                // Deduplicate by artist+title (keep highest play count)
-                const seen = new Map();
-                albums.filter(a => a.lastfm_plays).forEach(a => {
-                    const key = `${a.artist.toLowerCase()}|||${a.title.toLowerCase()}`;
-                    if (!seen.has(key) || a.lastfm_plays > seen.get(key).lastfm_plays) seen.set(key, a);
-                });
-                const byPlays = [...seen.values()].sort((a, b) => b.lastfm_plays - a.lastfm_plays);
-                const mpEl = document.getElementById('mostPlayed');
-                mpEl.innerHTML = '';
-                byPlays.slice(0, 10).forEach(a => {
-                    const row = document.createElement('div');
-                    row.style.cssText = 'display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;';
-                    row.innerHTML = `<span style="color:var(--text)">${a.artist} — ${a.title}</span><span style="color:var(--accent);font-weight:600;">${a.lastfm_plays}</span>`;
-                    row.addEventListener('click', () => openModal(a));
-                    mpEl.appendChild(row);
-                });
-
-                const unplayed = albums.filter(a => !a.lastfm_plays);
-                const mnEl = document.getElementById('mostNeglected');
-                mnEl.innerHTML = '';
-                if (unplayed.length > 0) {
-                    // Show random 10 from unplayed
-                    const shuffled = [...unplayed].sort(() => Math.random() - 0.5).slice(0, 10);
-                    shuffled.forEach(a => {
-                        const row = document.createElement('div');
-                        row.style.cssText = 'display:flex;justify-content:space-between;padding:4px 0;font-size:13px;border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;';
-                        row.innerHTML = `<span style="color:var(--text)">${a.artist} — ${a.title}</span><span style="color:var(--text-dim)">0 plays</span>`;
-                        row.addEventListener('click', () => openModal(a));
-                        mnEl.appendChild(row);
-                    });
-                    const note = document.createElement('div');
-                    note.style.cssText = 'font-size:11px;color:var(--text-dim);margin-top:8px;';
-                    note.textContent = `${unplayed.length} unscrobbled albums total`;
-                    mnEl.appendChild(note);
-                }
-            } else {
-                mpSection.style.display = 'none';
-                mnSection.style.display = 'none';
-            }
-
-            // ---- Collection vs Listening compatibility ----
-            const compatSection = document.getElementById('compatSection');
-            const compatEl = document.getElementById('compatScores');
-
-            if (hasLastfm) {
-                compatSection.style.display = '';
-                compatEl.innerHTML = '';
-
-                // Collection genre distribution (equal weight per album)
-                const collGenres = {};
-                let collTotal = 0;
-                albums.forEach(a => {
-                    (a.genres || []).forEach(g => { collGenres[g] = (collGenres[g] || 0) + 1; collTotal++; });
-                });
-
-                // Listening genre distribution (weighted by scrobble count)
-                const listenGenres = {};
-                let listenTotal = 0;
-                albums.forEach(a => {
-                    const plays = a.lastfm_plays || 0;
-                    if (plays > 0) {
-                        (a.genres || []).forEach(g => { listenGenres[g] = (listenGenres[g] || 0) + plays; listenTotal += plays; });
-                    }
-                });
-
-                if (collTotal && listenTotal) {
-                    // Get top genres across both
-                    const allGenreKeys = new Set([...Object.keys(collGenres), ...Object.keys(listenGenres)]);
-                    const compared = [];
-                    allGenreKeys.forEach(g => {
-                        const collPct = ((collGenres[g] || 0) / collTotal) * 100;
-                        const listenPct = ((listenGenres[g] || 0) / listenTotal) * 100;
-                        const diff = listenPct - collPct;
-                        if (collPct > 2 || listenPct > 2) {
-                            compared.push({ genre: g, collPct, listenPct, diff });
-                        }
-                    });
-
-                    compared.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
-
-                    // Header
-                    const header = document.createElement('div');
-                    header.style.cssText = 'display:grid;grid-template-columns:1fr 70px 70px 80px;gap:8px;font-size:11px;color:var(--text-dim);font-weight:700;text-transform:uppercase;letter-spacing:0.3px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:4px;';
-                    header.innerHTML = '<span>Genre</span><span style="text-align:right">Own</span><span style="text-align:right">Listen</span><span style="text-align:right">Drift</span>';
-                    compatEl.appendChild(header);
-
-                    compared.slice(0, 10).forEach(c => {
-                        const row = document.createElement('div');
-                        row.style.cssText = 'display:grid;grid-template-columns:1fr 70px 70px 80px;gap:8px;font-size:13px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.04);';
-
-                        const driftColor = c.diff > 2 ? 'var(--accent)' : c.diff < -2 ? 'var(--vinyl-color)' : 'var(--text-dim)';
-                        const driftSign = c.diff > 0 ? '+' : '';
-                        const arrow = c.diff > 2 ? ' ↑' : c.diff < -2 ? ' ↓' : '';
-
-                        row.innerHTML = `<span style="color:var(--text)">${c.genre}</span><span style="text-align:right;color:var(--text-dim)">${c.collPct.toFixed(1)}%</span><span style="text-align:right;color:var(--text-dim)">${c.listenPct.toFixed(1)}%</span><span style="text-align:right;color:${driftColor};font-weight:600">${driftSign}${c.diff.toFixed(1)}%${arrow}</span>`;
-                        compatEl.appendChild(row);
-                    });
-
-                    // Summary
-                    const overlistened = compared.filter(c => c.diff > 3).slice(0, 3).map(c => c.genre);
-                    const underlistened = compared.filter(c => c.diff < -3).slice(0, 3).map(c => c.genre);
-                    if (overlistened.length || underlistened.length) {
-                        const summary = document.createElement('div');
-                        summary.style.cssText = 'font-size:12px;color:var(--text-dim);margin-top:12px;line-height:1.6;';
-                        let text = '';
-                        if (overlistened.length) text += `<span style="color:var(--accent)">Listening more than you own:</span> ${overlistened.join(', ')}`;
-                        if (overlistened.length && underlistened.length) text += '<br>';
-                        if (underlistened.length) text += `<span style="color:var(--vinyl-color)">Own more than you listen:</span> ${underlistened.join(', ')}`;
-                        summary.innerHTML = text;
-                        compatEl.appendChild(summary);
-                    }
-                }
-            } else {
-                compatSection.style.display = 'none';
-            }
-
             // ---- Collector's Items ----
             const collectorEl = document.getElementById('collectorList');
             collectorEl.innerHTML = '';
@@ -3791,7 +3157,6 @@
             const modalType = document.getElementById('modalType');
             const modalRuntime = document.getElementById('modalRuntime');
             const modalTypeValue = document.getElementById('modalTypeValue');
-            const modalLastPlayed = document.getElementById('modalLastPlayed');
             const modalBadges = document.getElementById('modalBadges');
             const modalLinks = document.getElementById('modalLinks');
             const modalCollectionBadge = document.getElementById('modalCollectionBadge');
@@ -3802,17 +3167,6 @@
             modalType.textContent = album.type;
             modalRuntime.textContent = album.length;
             modalTypeValue.textContent = album.type;
-            modalLastPlayed.textContent = fmtDate(album.last_played);
-
-            // Last.fm scrobbles
-            const scrobblesItem = document.getElementById('modalScrobblesItem');
-            const scrobblesValue = document.getElementById('modalScrobbles');
-            if (album.lastfm_plays) {
-                scrobblesItem.style.display = '';
-                scrobblesValue.textContent = album.lastfm_plays.toLocaleString();
-            } else {
-                scrobblesItem.style.display = 'none';
-            }
 
             // Artist bio
             const bioEl = document.getElementById('modalArtistBio');
@@ -3849,12 +3203,6 @@
                 badge.className = 'badge';
                 badge.style.cssText = 'border-color: #d4af37; color: #d4af37;';
                 badge.innerHTML = '<span>&#9830; Full Set — CD &amp; Vinyl</span>';
-                modalBadges.appendChild(badge);
-            }
-            if (album.played) {
-                const badge = document.createElement('div');
-                badge.className = 'badge played';
-                badge.innerHTML = `${createPlayedIcon(true).outerHTML} <span>Played!</span>`;
                 modalBadges.appendChild(badge);
             }
             if (album.scrobble) {
@@ -4157,23 +3505,12 @@
 
             // Pure wildcard — every album has an equal shot
             const album = pool[Math.floor(Math.random() * pool.length)];
-            let reason = '';
-            const plays = album.lastfm_plays || 0;
-            if (plays === 0) {
-                reason = 'Never scrobbled — give it a spin!';
-            } else if (plays < 10) {
-                reason = `Only ${plays} scrobble${plays !== 1 ? 's' : ''} — barely touched`;
-            } else {
-                reason = `${plays} scrobbles`;
-            }
-
             const overlay = document.getElementById('pickOverlay');
             const img = document.getElementById('pickImage');
             loadProgressive(img, album.cover_url);
             img.alt = `${album.artist} - ${album.title}`;
             document.getElementById('pickTitle').textContent = album.title;
             document.getElementById('pickMeta').textContent = `${album.artist} · ${album.year || ''}`;
-            document.getElementById('pickReason').textContent = reason;
 
             // Color tint on the pick card
             const card = document.getElementById('pickCard');
@@ -4257,63 +3594,11 @@
             });
         };
 
-        // ============ HEATMAP ============
-        let heatmapActive = false;
-
-        function toggleHeatmap() {
-            heatmapActive = !heatmapActive;
-            document.getElementById('heatmapBtn').classList.toggle('active', heatmapActive);
-            document.getElementById('grid').classList.toggle('heatmap-active', heatmapActive);
-            applyHeatmap();
-        }
-
-        document.getElementById('heatmapBtn').addEventListener('click', toggleHeatmap);
-
         // ============ ARTWORK ONLY MODE ============
         document.getElementById('artOnlyBtn').addEventListener('click', function() {
             document.getElementById('grid').classList.toggle('art-only');
             this.classList.toggle('active');
         });
-
-        function applyHeatmap() {
-            const cards = document.querySelectorAll('#grid .card');
-            if (!heatmapActive) {
-                cards.forEach(c => { c.style.boxShadow = ''; c.style.borderColor = ''; c.style.opacity = ''; });
-                return;
-            }
-
-            const maxPlays = Math.max(1, ...filteredAlbums.map(a => a.lastfm_plays || 0));
-
-            cards.forEach((card, i) => {
-                const album = filteredAlbums[i];
-                if (!album) return;
-                const plays = album.lastfm_plays || 0;
-                const ratio = plays / maxPlays;
-
-                if (plays === 0) {
-                    // Cold: dim and grey border
-                    card.style.borderColor = 'rgba(255,255,255,0.05)';
-                    card.style.boxShadow = 'none';
-                    card.style.opacity = '0.5';
-                } else if (ratio < 0.2) {
-                    // Cool
-                    card.style.borderColor = `rgba(74, 158, 237, ${0.3 + ratio})`;
-                    card.style.boxShadow = `0 0 8px rgba(74, 158, 237, ${ratio * 0.5})`;
-                    card.style.opacity = `${0.7 + ratio * 1.5}`;
-                } else if (ratio < 0.5) {
-                    // Warm — yellow-orange transition
-                    card.style.borderColor = `rgba(218, 190, 50, ${0.3 + ratio})`;
-                    card.style.boxShadow = `0 0 12px rgba(218, 190, 50, ${ratio * 0.5})`;
-                    card.style.opacity = '1';
-                } else {
-                    // Hot
-                    const glow = 0.3 + ratio * 0.7;
-                    card.style.borderColor = `rgba(232, 135, 58, ${glow})`;
-                    card.style.boxShadow = `0 0 ${10 + ratio * 15}px rgba(232, 135, 58, ${ratio * 0.6})`;
-                    card.style.opacity = '1';
-                }
-            });
-        }
 
         // ============ WHAT AM I MISSING? (genre DNA, shallow dips, discovery) ============
         function initSuggestions() {
@@ -4392,19 +3677,9 @@
             return card;
         }
 
-        function artistPlaysMap() {
-            const map = {};
-            if (HISTORY && HISTORY.artists) {
-                HISTORY.artists.forEach(e => { map[artistKey(e.artist)] = e.total || 0; });
-            }
-            return map;
-        }
-
         function renderSuggestions() {
             const panel = document.getElementById('suggestionsPanel');
             panel.innerHTML = '';
-
-            const plays = artistPlaysMap();
 
             // ---- Wishlist ----
             const wishlist = loadWishlist();
@@ -4419,61 +3694,12 @@
                 panel.appendChild(scroll);
             }
 
-            // ---- Heavy rotation, light shelf ----
-            if (HISTORY && HISTORY.artists && HISTORY.artists.length) {
-                const ownedCount = {};
-                allAlbums.forEach(a => {
-                    const k = artistKey(a.artist);
-                    ownedCount[k] = (ownedCount[k] || 0) + 1;
-                });
-                const ratios = HISTORY.artists
-                    .map(e => ({
-                        artist: e.artist,
-                        plays: e.total || 0,
-                        owned: ownedCount[artistKey(e.artist)] || 0,
-                    }))
-                    .filter(r => r.owned >= 1 && r.plays >= 150)
-                    .map(r => ({ ...r, ratio: r.plays / r.owned }))
-                    .sort((a, b) => b.ratio - a.ratio)
-                    .slice(0, 6);
-                if (ratios.length) {
-                    const label = document.createElement('div');
-                    label.className = 'sugg-section-label';
-                    label.textContent = 'Heavy rotation, light shelf';
-                    panel.appendChild(label);
-                    const hint = document.createElement('div');
-                    hint.style.cssText = 'font-size:11px;color:var(--text-dim);margin-bottom:8px;';
-                    hint.textContent = 'Artists you play constantly but barely own — prime candidates for the next record.';
-                    panel.appendChild(hint);
-                    ratios.forEach(r => {
-                        const row = document.createElement('div');
-                        row.className = 'sugg-ratio-row';
-                        row.style.cursor = 'pointer';
-                        const name = document.createElement('span');
-                        name.className = 'sugg-ratio-artist';
-                        name.textContent = r.artist;
-                        const detail = document.createElement('span');
-                        detail.className = 'sugg-ratio-detail';
-                        detail.textContent = r.plays.toLocaleString() + ' plays · '
-                            + r.owned + ' album' + (r.owned !== 1 ? 's' : '') + ' owned';
-                        row.appendChild(name);
-                        row.appendChild(detail);
-                        row.addEventListener('click', () => {
-                            document.getElementById('searchInput').value = r.artist;
-                            applyFiltersAndSort();
-                        });
-                        panel.appendChild(row);
-                    });
-                }
-            }
-
             // ---- Missing albums (per artist, filter-aware) ----
             if (SUGGESTIONS && SUGGESTIONS.length) {
                 const visible = new Set(filteredAlbums.map(a => artistKey(a.artist)));
                 const relevant = SUGGESTIONS
                     .filter(s => visible.has(artistKey(s.artist)) && s.missing.length)
-                    .sort((a, b) => (plays[artistKey(b.artist)] || 0) - (plays[artistKey(a.artist)] || 0)
-                        || b.owned - a.owned);
+                    .sort((a, b) => b.owned - a.owned);
                 if (relevant.length) {
                     const label = document.createElement('div');
                     label.className = 'sugg-section-label';
@@ -4481,7 +3707,7 @@
                     panel.appendChild(label);
                     const hint = document.createElement('div');
                     hint.style.cssText = 'font-size:11px;color:var(--text-dim);margin-bottom:12px;';
-                    hint.textContent = 'Studio albums you don\'t own, from the artists you own and play the most. ♥ to build a shopping wishlist; click a cover for details.';
+                    hint.textContent = 'Studio albums you don\'t own, from the artists you own the most of. ♥ to build a shopping wishlist; click a cover for details.';
                     panel.appendChild(hint);
 
                     relevant.forEach(s => {
@@ -4496,9 +3722,7 @@
                         head.appendChild(name);
                         const meta = document.createElement('span');
                         meta.className = 'sugg-artist-meta';
-                        const p = plays[artistKey(s.artist)];
-                        meta.textContent = s.owned + ' of ' + s.total + ' studio albums owned'
-                            + (p ? ' · ' + p.toLocaleString() + ' plays' : '');
+                        meta.textContent = s.owned + ' of ' + s.total + ' studio albums owned';
                         head.appendChild(meta);
                         block.appendChild(head);
 
@@ -4649,69 +3873,6 @@
         initSuggestions();
 
 
-        // ============ IN ROTATION ============
-        function initInRotation() {
-            // Find 8 most recently played albums with cover art
-            const sorted = allAlbums
-                .filter(a => a.last_played)
-                .sort((a, b) => (b.last_played || '').localeCompare(a.last_played || ''));
-            
-            const seen = new Set();
-            const recent = [];
-            for (const a of sorted) {
-                const key = a.artist + '|||' + a.title;
-                if (!seen.has(key)) {
-                    seen.add(key);
-                    recent.push(a);
-                    if (recent.length >= 8) break;
-                }
-            }
-
-            const container = document.getElementById('inRotation');
-            const scroll = document.getElementById('inRotationScroll');
-            const rotBtn = document.getElementById('inRotationBtn');
-            if (!recent.length) { rotBtn.style.display = 'none'; container.style.display = 'none'; return; }
-
-            rotBtn.style.display = '';
-            scroll.innerHTML = '';
-            recent.forEach(album => {
-                const item = document.createElement('div');
-                item.className = 'in-rotation-item';
-                const img = document.createElement('img');
-                img.className = 'in-rotation-cover';
-                img.loading = 'lazy';
-                img.src = album.cover_url || '';
-                img.alt = album.title;
-                img.onerror = function() { this.style.display = 'none'; };
-
-                const artistEl = document.createElement('div');
-                artistEl.className = 'in-rotation-artist';
-                artistEl.textContent = album.artist;
-
-                const titleEl = document.createElement('div');
-                titleEl.className = 'in-rotation-album';
-                titleEl.textContent = album.title;
-
-                const dateEl = document.createElement('div');
-                dateEl.className = 'in-rotation-date';
-                dateEl.textContent = fmtDate(album.last_played);
-
-                item.appendChild(img);
-                item.appendChild(titleEl);
-                item.appendChild(artistEl);
-                item.appendChild(dateEl);
-                item.addEventListener('click', () => openModal(album));
-                scroll.appendChild(item);
-            });
-
-            let rotationOpen = false;
-            rotBtn.addEventListener('click', () => {
-                rotationOpen = !rotationOpen;
-                container.style.display = rotationOpen ? '' : 'none';
-                rotBtn.classList.toggle('open', rotationOpen);
-            });
-        }
-
         // ============ LOGO / HOME RESET ============
         document.getElementById('logoHome').addEventListener('click', resetAllFilters);
 
@@ -4742,11 +3903,6 @@
             document.querySelector('#timeMenu .dropdown-item[data-time="0"]').classList.add('active');
             currentTimeFilter = 0;
             document.getElementById('timeBtn').textContent = 'I have time...';
-            // Reset time machine filter
-            document.querySelectorAll('#tmMenu .dropdown-item').forEach(i => i.classList.remove('active'));
-            document.querySelector('#tmMenu .dropdown-item[data-listen="all"]').classList.add('active');
-            currentListenFilter = 'all';
-            setTmBtnLabel();
             // Reset sort
             document.querySelectorAll('#sortMenu .dropdown-item').forEach(i => i.classList.remove('active'));
             document.querySelector('#sortMenu .dropdown-item[data-sort="artist"]').classList.add('active');
@@ -4754,8 +3910,6 @@
             // Reset shuffle
             isShuffled = false;
             document.getElementById('shuffleBtn').classList.remove('active');
-            // Reset heatmap
-            if (heatmapActive) toggleHeatmap();
             // Reset view to grid
             currentView = 'grid';
             document.getElementById('gridViewBtn').classList.add('active');
@@ -4781,7 +3935,6 @@
                 currentGenreFilter !== 'all' ||
                 currentYearFilter !== 'all' ||
                 currentTimeFilter > 0 ||
-                currentListenFilter !== 'all' ||
                 document.getElementById('searchInput').value.trim() !== '' ||
                 isShuffled;
             document.getElementById('clearFiltersBtn').classList.toggle('visible', hasFilters);
@@ -4896,7 +4049,6 @@
             if (currentYearFilter === 'decade') p.set('y', 'd' + currentDecadeValue);
             else if (currentYearFilter !== 'all') p.set('y', currentYearFilter);
             if (currentTimeFilter > 0) p.set('max', String(currentTimeFilter));
-            if (currentListenFilter !== 'all') p.set('ly', currentListenFilter);
             if (currentSort !== 'artist') p.set('sort', currentSort);
             if (currentView !== 'grid') p.set('view', currentView);
             if (_openAlbum) {
@@ -4953,17 +4105,8 @@
                         i.classList.toggle('active', i.getAttribute('data-time') === String(mx)));
                     document.getElementById('timeBtn').textContent = mx >= 60 ? `≤ ${mx / 60}h` : `≤ ${mx}m`;
                 }
-                const ly = p.get('ly');
-                if (ly) {
-                    currentListenFilter = ly;
-                    document.querySelectorAll('#tmMenu .dropdown-item').forEach(i =>
-                        i.classList.toggle('active', i.getAttribute('data-listen') === ly));
-                    setTmBtnLabel();
-                    // Year values need the listening history — initHistoryFeatures
-                    // re-applies filters once it has loaded
-                }
                 const s = p.get('sort');
-                if (s) {
+                if (s && [...document.querySelectorAll('#sortMenu [data-sort]')].some(i => i.dataset.sort === s)) {
                     currentSort = s;
                     document.querySelectorAll('#sortMenu .dropdown-item').forEach(i =>
                         i.classList.toggle('active', i.getAttribute('data-sort') === s));
@@ -5000,10 +4143,7 @@
             if (e.key === 'Escape' && _openAlbum) { _openAlbum = null; updateURL(); }
         });
 
-        // ============ NOW SPINNING (live Last.fm) ============
-        const LASTFM_API_KEY = '1f516e119e404dfad6c2ef9421e1a7ae';  // read-only, public data
-        const LASTFM_USER = 'Greenb0y';
-
+        // ============ MATCHING KEYS ============
         // Mirrors _normalize_for_match in the Python scripts
         function normKey(artist, title) {
             const norm = (s) => (s || '').toLowerCase()
@@ -5027,645 +4167,6 @@
                 .replace(/^(the|a|an)\s+/, '');
         }
 
-        function findInCollection(artist, title) {
-            if (!artist || !title) return null;
-            const key = normKey(artist, title);
-            return allAlbums.find(a => normKey(a.artist, a.title) === key) || null;
-        }
-
-        function initNowSpinning() {
-            if (!LASTFM_API_KEY || !LASTFM_USER) return;
-            const bar = document.getElementById('nowSpinning');
-            let lastKey = '';
-
-            function render(track, match) {
-                const artist = track.artist['#text'] || '';
-                const albumName = (track.album || {})['#text'] || '';
-                bar.innerHTML = '';
-                const disc = document.createElement('div');
-                disc.className = 'now-spinning-disc';
-                const coverUrl = match ? match.cover_url : '';
-                if (coverUrl) {
-                    const img = document.createElement('img');
-                    img.src = coverUrl;
-                    img.alt = '';
-                    img.onerror = function() { this.remove(); };
-                    disc.appendChild(img);
-                }
-                const text = document.createElement('div');
-                text.className = 'now-spinning-text';
-                const label = document.createElement('div');
-                label.className = 'now-spinning-label';
-                label.textContent = 'Now Spinning';
-                const trackEl = document.createElement('div');
-                trackEl.className = 'now-spinning-track';
-                trackEl.textContent = (track.name || '') + ' — ' + artist;
-                text.appendChild(label);
-                text.appendChild(trackEl);
-                if (albumName) {
-                    const albumEl = document.createElement('div');
-                    albumEl.className = 'now-spinning-album';
-                    albumEl.textContent = albumName + (match ? ' · in your collection' : '');
-                    text.appendChild(albumEl);
-                }
-                bar.appendChild(disc);
-                bar.appendChild(text);
-                bar.classList.toggle('clickable', !!match);
-                bar.onclick = match ? () => openModal(match) : null;
-                bar.classList.add('show');
-            }
-
-            async function poll() {
-                if (document.hidden) return;
-                try {
-                    const url = 'https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks'
-                        + '&user=' + encodeURIComponent(LASTFM_USER)
-                        + '&api_key=' + LASTFM_API_KEY
-                        + '&format=json&limit=1&_=' + Date.now();
-                    const resp = await fetch(url);
-                    if (!resp.ok) return;
-                    const data = await resp.json();
-                    const track = (((data || {}).recenttracks || {}).track || [])[0];
-                    const nowPlaying = !!(track && track['@attr'] && track['@attr'].nowplaying === 'true');
-                    if (!nowPlaying) {
-                        bar.classList.remove('show');
-                        lastKey = '';
-                        return;
-                    }
-                    const key = (track.artist['#text'] || '') + '|' + (track.name || '');
-                    if (key === lastKey) return;
-                    lastKey = key;
-                    const match = findInCollection(track.artist['#text'], (track.album || {})['#text']);
-                    render(track, match);
-                } catch (e) { /* transient network error — try again next poll */ }
-            }
-
-            poll();
-            setInterval(poll, 60000);
-            document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-        }
-
-        // ============ LISTENING HISTORY (This Month in History + Year in Review) ============
-        let HISTORY = null;
-
-        async function loadHistory() {
-            if (HISTORY) return HISTORY;
-            try {
-                const resp = await fetch('../heatmap_data.json', { cache: 'no-store' });
-                if (!resp.ok) throw new Error('HTTP ' + resp.status);
-                HISTORY = await resp.json();
-            } catch (e) {
-                HISTORY = { months: [], albums: [], artists: [] };
-            }
-            if (!HISTORY.albums) HISTORY.albums = [];
-            if (!HISTORY.artists) HISTORY.artists = [];
-            if (!HISTORY.months) HISTORY.months = [];
-            return HISTORY;
-        }
-
-        function yearPlays(entry, year) {
-            let total = 0;
-            const months = entry.months || {};
-            for (const m in months) {
-                if (m.startsWith(year + '-')) total += months[m];
-            }
-            return total;
-        }
-
-        function firstMonth(entry) {
-            const keys = Object.keys(entry.months || {}).sort();
-            return keys[0] || '';
-        }
-
-        // ---- This Month in History ----
-        function initThisMonth() {
-            const now = new Date();
-            const mm = String(now.getMonth() + 1).padStart(2, '0');
-            const monthName = now.toLocaleDateString('en-GB', { month: 'long' });
-            const curYear = now.getFullYear();
-
-            // For each past year, the album you hammered most in this calendar month
-            const entries = [];
-            for (let y = curYear - 1; y >= 2005; y--) {
-                let best = null;
-                let bestPlays = 0;
-                HISTORY.albums.forEach(a => {
-                    const plays = (a.months || {})[y + '-' + mm] || 0;
-                    if (plays > bestPlays) { bestPlays = plays; best = a; }
-                });
-                if (best && bestPlays >= 8) {
-                    entries.push({ year: y, album: best, plays: bestPlays });
-                }
-            }
-            // First-listen anniversaries: albums whose very first scrobble was
-            // in this calendar month of a previous year
-            const annivs = [];
-            HISTORY.albums.forEach(a => {
-                const fm = firstMonth(a);
-                if (!fm || fm.slice(5, 7) !== mm) return;
-                const y = parseInt(fm.slice(0, 4));
-                const yearsAgo = curYear - y;
-                if (yearsAgo >= 1 && (a.total || 0) >= 10) {
-                    annivs.push({ album: a, year: y, yearsAgo });
-                }
-            });
-            annivs.sort((a, b) => b.yearsAgo - a.yearsAgo || b.album.total - a.album.total);
-
-            if (!entries.length && !annivs.length) return;
-
-            const btn = document.getElementById('thisMonthBtn');
-            const panel = document.getElementById('thisMonthPanel');
-            btn.style.display = '';
-
-            function makeCard(album, dateLabel, playsLabel) {
-                const match = findInCollection(album.artist, album.title);
-                const item = document.createElement('div');
-                item.className = 'in-rotation-item';
-
-                const img = document.createElement('img');
-                img.className = 'in-rotation-cover';
-                img.loading = 'lazy';
-                img.src = (match && match.cover_url) || '';
-                img.alt = album.title;
-                img.onerror = function() { this.style.display = 'none'; };
-
-                const titleEl = document.createElement('div');
-                titleEl.className = 'in-rotation-album';
-                titleEl.textContent = album.title;
-
-                const artistEl = document.createElement('div');
-                artistEl.className = 'in-rotation-artist';
-                artistEl.textContent = album.artist;
-
-                const dateEl = document.createElement('div');
-                dateEl.className = 'in-rotation-date';
-                dateEl.textContent = dateLabel;
-
-                const playsEl = document.createElement('div');
-                playsEl.className = 'in-rotation-plays';
-                playsEl.textContent = playsLabel;
-
-                item.appendChild(img);
-                item.appendChild(titleEl);
-                item.appendChild(artistEl);
-                item.appendChild(dateEl);
-                item.appendChild(playsEl);
-                if (match) item.addEventListener('click', () => openModal(match));
-                return item;
-            }
-
-            if (entries.length) {
-                const intro = document.getElementById('thisMonthIntro');
-                const scroll = document.getElementById('thisMonthScroll');
-                intro.style.display = '';
-                scroll.style.display = '';
-                intro.textContent = 'What ' + monthName + ' used to sound like — your top album this month in previous years.';
-                scroll.innerHTML = '';
-                entries.slice(0, 12).forEach(({ year, album, plays }) => {
-                    scroll.appendChild(makeCard(album, monthName + ' ' + year, plays + ' plays'));
-                });
-            }
-
-            if (annivs.length) {
-                const intro = document.getElementById('annivIntro');
-                const scroll = document.getElementById('annivScroll');
-                intro.style.display = '';
-                scroll.style.display = '';
-                intro.textContent = 'First-listen anniversaries — albums you met in a ' + monthName + ' gone by.';
-                scroll.innerHTML = '';
-                annivs.slice(0, 12).forEach(({ album, year, yearsAgo }) => {
-                    scroll.appendChild(makeCard(album,
-                        'First played ' + monthName + ' ' + year,
-                        yearsAgo + ' year' + (yearsAgo !== 1 ? 's' : '') + ' ago'));
-                });
-            }
-
-            let open = false;
-            btn.addEventListener('click', () => {
-                open = !open;
-                panel.style.display = open ? '' : 'none';
-                btn.classList.toggle('open', open);
-            });
-        }
-
-        // ---- Year in Review ----
-        function initYearInReview() {
-            const years = [...new Set(HISTORY.months.map(m => m.slice(0, 4)))].sort().reverse();
-            if (!years.length) return;
-
-            const btn = document.getElementById('yirBtn');
-            const overlay = document.getElementById('yirOverlay');
-            btn.style.display = '';
-
-            const yearsEl = document.getElementById('yirYears');
-            yearsEl.innerHTML = '';
-            years.forEach(y => {
-                const chip = document.createElement('button');
-                chip.className = 'yir-year-chip';
-                chip.textContent = y;
-                chip.addEventListener('click', () => renderYearInReview(y));
-                yearsEl.appendChild(chip);
-            });
-
-            btn.addEventListener('click', () => {
-                overlay.classList.add('show');
-                renderYearInReview(years[0]);
-            });
-            document.getElementById('yirClose').addEventListener('click', () => overlay.classList.remove('show'));
-            overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('show'); });
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') overlay.classList.remove('show');
-            });
-        }
-
-        function renderYearInReview(year) {
-            document.querySelectorAll('.yir-year-chip').forEach(c =>
-                c.classList.toggle('active', c.textContent === year));
-            const body = document.getElementById('yirBody');
-            body.innerHTML = '';
-
-            const albumPlays = HISTORY.albums
-                .map(a => ({ entry: a, plays: yearPlays(a, year) }))
-                .filter(x => x.plays > 0)
-                .sort((a, b) => b.plays - a.plays);
-            const artistPlays = HISTORY.artists
-                .map(a => ({ entry: a, plays: yearPlays(a, year) }))
-                .filter(x => x.plays > 0)
-                .sort((a, b) => b.plays - a.plays);
-
-            const total = albumPlays.reduce((s, x) => s + x.plays, 0);
-            if (!total) {
-                body.innerHTML = '<div class="yir-empty">No collection listening recorded in ' + year + '.</div>';
-                return;
-            }
-            const prevTotal = HISTORY.albums.reduce((s, a) => s + yearPlays(a, String(parseInt(year) - 1)), 0);
-
-            // Summary numbers
-            const summary = document.createElement('div');
-            summary.className = 'yir-summary';
-            const stats = [
-                [total.toLocaleString(), 'collection plays'],
-                [albumPlays.length, 'albums played'],
-                [artistPlays.length, 'artists played'],
-            ];
-            if (prevTotal > 0) {
-                const delta = Math.round(((total - prevTotal) / prevTotal) * 100);
-                stats.push([(delta >= 0 ? '+' : '') + delta + '%', 'vs ' + (parseInt(year) - 1)]);
-            }
-            const added = allAlbums.filter(a => (a.date_added || '').startsWith(year)).length;
-            if (added > 0) stats.push([added, 'albums added']);
-            stats.forEach(([v, l]) => {
-                const d = document.createElement('div');
-                const vEl = document.createElement('div');
-                vEl.className = 'yir-stat-value';
-                vEl.textContent = v;
-                const lEl = document.createElement('div');
-                lEl.className = 'yir-stat-label';
-                lEl.textContent = l;
-                d.appendChild(vEl);
-                d.appendChild(lEl);
-                summary.appendChild(d);
-            });
-            body.appendChild(summary);
-
-            // Month-by-month bars
-            const monthTotals = [];
-            for (let m = 1; m <= 12; m++) {
-                const key = year + '-' + String(m).padStart(2, '0');
-                let t = 0;
-                HISTORY.albums.forEach(a => { t += (a.months || {})[key] || 0; });
-                monthTotals.push(t);
-            }
-            const maxMonth = Math.max(1, ...monthTotals);
-            const barsTitle = document.createElement('div');
-            barsTitle.className = 'yir-section-title';
-            barsTitle.textContent = 'Month by month';
-            body.appendChild(barsTitle);
-            const bars = document.createElement('div');
-            bars.className = 'yir-month-bars';
-            const monthNames = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-            monthTotals.forEach((t, i) => {
-                const wrap = document.createElement('div');
-                wrap.className = 'yir-month-bar-wrap';
-                const bar = document.createElement('div');
-                bar.className = 'yir-month-bar';
-                bar.style.height = Math.max(2, Math.round((t / maxMonth) * 64)) + 'px';
-                bar.title = t + ' plays';
-                const label = document.createElement('div');
-                label.className = 'yir-month-label';
-                label.textContent = monthNames[i];
-                wrap.appendChild(bar);
-                wrap.appendChild(label);
-                bars.appendChild(wrap);
-            });
-            body.appendChild(bars);
-
-            // Top albums / artists / discoveries
-            function addRows(title, rows) {
-                if (!rows.length) return;
-                const t = document.createElement('div');
-                t.className = 'yir-section-title';
-                t.textContent = title;
-                body.appendChild(t);
-                rows.forEach(({ entry, plays, sub }) => {
-                    const match = entry.title ? findInCollection(entry.artist, entry.title) : null;
-                    const row = document.createElement('div');
-                    row.className = 'yir-row' + (match ? ' clickable' : '');
-                    if (entry.title) {
-                        const img = document.createElement('img');
-                        img.className = 'yir-row-cover';
-                        img.loading = 'lazy';
-                        img.src = (match && match.cover_url) || '';
-                        img.alt = '';
-                        img.onerror = function() { this.style.visibility = 'hidden'; };
-                        row.appendChild(img);
-                    }
-                    const text = document.createElement('div');
-                    text.style.minWidth = '0';
-                    const titleEl = document.createElement('div');
-                    titleEl.className = 'yir-row-title';
-                    titleEl.textContent = entry.title ? entry.title : entry.artist;
-                    text.appendChild(titleEl);
-                    const subEl = document.createElement('div');
-                    subEl.className = 'yir-row-sub';
-                    subEl.textContent = sub !== undefined ? sub : (entry.title ? entry.artist : '');
-                    if (subEl.textContent) text.appendChild(subEl);
-                    row.appendChild(text);
-                    const playsEl = document.createElement('div');
-                    playsEl.className = 'yir-row-plays';
-                    playsEl.textContent = plays + ' plays';
-                    row.appendChild(playsEl);
-                    if (match) {
-                        row.addEventListener('click', () => {
-                            document.getElementById('yirOverlay').classList.remove('show');
-                            openModal(match);
-                        });
-                    }
-                    body.appendChild(row);
-                });
-            }
-
-            addRows('Top albums of ' + year, albumPlays.slice(0, 5));
-            addRows('Top artists of ' + year, artistPlays.slice(0, 5).map(x => ({ ...x, sub: '' })));
-
-            const discoveries = albumPlays
-                .filter(x => firstMonth(x.entry).startsWith(year + '-'))
-                .slice(0, 5);
-            addRows('Discovered in ' + year, discoveries);
-        }
-
-        // ---- Time Machine (filter by listening history) ----
-        let currentListenFilter = 'all';
-        let listenYearMap = null;   // year -> Set of normKeys listened to that year
-
-        const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        function fmtMonthKey(m) {
-            return MONTH_ABBR[parseInt(m.slice(5, 7), 10) - 1] + ' ' + m.slice(0, 4);
-        }
-
-        function setTmBtnLabel() {
-            const btn = document.getElementById('tmBtn');
-            if (currentListenFilter === 'all') btn.textContent = 'Time Machine';
-            else if (currentListenFilter === 'never') btn.textContent = 'Never played';
-            else if (currentListenFilter === 'dusty') btn.textContent = 'Gathering dust';
-            else btn.textContent = 'Listened in ' + currentListenFilter;
-        }
-
-        function initTimeMachine() {
-            listenYearMap = {};
-            HISTORY.albums.forEach(e => {
-                const k = normKey(e.artist, e.title);
-                for (const m in (e.months || {})) {
-                    const y = m.slice(0, 4);
-                    (listenYearMap[y] = listenYearMap[y] || new Set()).add(k);
-                }
-            });
-
-            const menu = document.getElementById('tmMenu');
-            const years = Object.keys(listenYearMap).sort().reverse();
-            if (years.length) {
-                const sep = document.createElement('div');
-                sep.style.cssText = 'height:1px;background:var(--border);margin:4px 0;';
-                menu.appendChild(sep);
-                years.forEach(y => {
-                    const btn = document.createElement('button');
-                    btn.className = 'dropdown-item';
-                    btn.setAttribute('data-listen', y);
-                    btn.textContent = 'Listened in ' + y + ' (' + listenYearMap[y].size + ')';
-                    if (currentListenFilter === y) btn.classList.add('active');
-                    menu.appendChild(btn);
-                });
-            }
-
-            // If a year filter arrived via the URL, it can only apply now
-            if (currentListenFilter !== 'all') applyFiltersAndSort();
-        }
-
-        document.getElementById('tmBtn').addEventListener('click', () => {
-            const menu = document.getElementById('tmMenu');
-            menu.classList.toggle('show');
-            ['filterMenu', 'sortMenu', 'genreMenu', 'yearMenu', 'timeMenu'].forEach(id =>
-                document.getElementById(id).classList.remove('show'));
-        });
-
-        document.getElementById('tmMenu').addEventListener('click', (e) => {
-            const item = e.target.closest('.dropdown-item');
-            if (!item) return;
-            document.querySelectorAll('#tmMenu .dropdown-item').forEach(i => i.classList.remove('active'));
-            item.classList.add('active');
-            currentListenFilter = item.getAttribute('data-listen');
-            document.getElementById('tmMenu').classList.remove('show');
-            setTmBtnLabel();
-            applyFiltersAndSort();
-        });
-
-        // ---- Listening insights (One-Month Wonders, Comebacks, Taste Over Time) ----
-        function buildHistoryRow(entry, sub, right) {
-            const match = findInCollection(entry.artist, entry.title);
-            const row = document.createElement('div');
-            row.className = 'yir-row' + (match ? ' clickable' : '');
-            const img = document.createElement('img');
-            img.className = 'yir-row-cover';
-            img.loading = 'lazy';
-            img.src = (match && match.cover_url) || '';
-            img.alt = '';
-            img.onerror = function() { this.style.visibility = 'hidden'; };
-            row.appendChild(img);
-            const text = document.createElement('div');
-            text.style.minWidth = '0';
-            const titleEl = document.createElement('div');
-            titleEl.className = 'yir-row-title';
-            titleEl.textContent = entry.title;
-            const subEl = document.createElement('div');
-            subEl.className = 'yir-row-sub';
-            subEl.textContent = sub;
-            text.appendChild(titleEl);
-            text.appendChild(subEl);
-            row.appendChild(text);
-            if (right) {
-                const rightEl = document.createElement('div');
-                rightEl.className = 'yir-row-plays';
-                rightEl.textContent = right;
-                row.appendChild(rightEl);
-            }
-            if (match) row.addEventListener('click', () => openModal(match));
-            return row;
-        }
-
-        function initListeningInsights() {
-            // One-month wonders: most plays concentrated in a single month
-            const wonders = [];
-            HISTORY.albums.forEach(e => {
-                const months = e.months || {};
-                const total = e.total || 0;
-                if (total < 25) return;
-                let bestM = '', bestP = 0;
-                for (const m in months) {
-                    if (months[m] > bestP) { bestP = months[m]; bestM = m; }
-                }
-                if (bestP / total >= 0.6) {
-                    wonders.push({ entry: e, month: bestM, plays: bestP, total });
-                }
-            });
-            wonders.sort((a, b) => b.plays - a.plays);
-            if (wonders.length) {
-                const section = document.getElementById('wondersSection');
-                const list = document.getElementById('wondersList');
-                section.style.display = '';
-                wonders.slice(0, 6).forEach(w => {
-                    list.appendChild(buildHistoryRow(w.entry,
-                        w.entry.artist + ' · ' + w.plays + ' of ' + w.total + ' plays in ' + fmtMonthKey(w.month),
-                        ''));
-                });
-            }
-
-            // Comebacks: biggest gap between two active months, with real
-            // listening on both sides of the gap
-            const comebacks = [];
-            HISTORY.albums.forEach(e => {
-                const keys = Object.keys(e.months || {}).sort();
-                if (keys.length < 2) return;
-                let bestGap = 0, before = '', after = '';
-                let playsBefore = 0, playsAfter = 0, running = 0;
-                for (let i = 1; i < keys.length; i++) {
-                    const gap = (parseInt(keys[i].slice(0, 4)) - parseInt(keys[i - 1].slice(0, 4))) * 12
-                        + (parseInt(keys[i].slice(5, 7)) - parseInt(keys[i - 1].slice(5, 7)));
-                    running += e.months[keys[i - 1]];
-                    if (gap > bestGap) {
-                        bestGap = gap;
-                        before = keys[i - 1];
-                        after = keys[i];
-                        playsBefore = running;
-                        playsAfter = 0;
-                        for (let j = i; j < keys.length; j++) playsAfter += e.months[keys[j]];
-                    }
-                }
-                if (bestGap >= 36 && playsBefore >= 10 && playsAfter >= 10) {
-                    comebacks.push({ entry: e, gap: bestGap, before, after });
-                }
-            });
-            comebacks.sort((a, b) => b.gap - a.gap);
-            if (comebacks.length) {
-                const section = document.getElementById('comebacksSection');
-                const list = document.getElementById('comebacksList');
-                section.style.display = '';
-                comebacks.slice(0, 6).forEach(c => {
-                    list.appendChild(buildHistoryRow(c.entry,
-                        c.entry.artist + ' · shelved ' + fmtMonthKey(c.before) + ', back ' + fmtMonthKey(c.after),
-                        Math.round(c.gap / 12) + ' yr gap'));
-                });
-            }
-
-            renderTasteGraph();
-        }
-
-        const TASTE_COLORS = ['#1db954', '#4a9eed', '#e8873a', '#e8d44d', '#b57bee', '#ee6a9e', '#5fd4c0', '#8a8a8a'];
-
-        function renderTasteGraph() {
-            // Primary genre per collection album, keyed like the history entries
-            const genreOf = {};
-            allAlbums.forEach(a => {
-                genreOf[normKey(a.artist, a.title)] = (a.genres && a.genres[0]) || null;
-            });
-
-            const yearGenre = {};
-            const genreTotals = {};
-            HISTORY.albums.forEach(e => {
-                const g = genreOf[normKey(e.artist, e.title)];
-                if (!g) return;
-                const months = e.months || {};
-                for (const m in months) {
-                    const y = m.slice(0, 4);
-                    (yearGenre[y] = yearGenre[y] || {})[g] = (yearGenre[y][g] || 0) + months[m];
-                    genreTotals[g] = (genreTotals[g] || 0) + months[m];
-                }
-            });
-
-            const years = Object.keys(yearGenre).sort();
-            if (years.length < 3) return;
-            const top = Object.entries(genreTotals).sort((a, b) => b[1] - a[1]).slice(0, 7).map(x => x[0]);
-            const labels = [...top, 'everything else'];
-
-            // Share-of-year per genre (100% stacked)
-            const shares = years.map(y => {
-                const yg = yearGenre[y];
-                let yearTotal = 0;
-                for (const g in yg) yearTotal += yg[g];
-                if (!yearTotal) return labels.map(() => 0);
-                let otherTotal = 0;
-                for (const g in yg) if (!top.includes(g)) otherTotal += yg[g];
-                return labels.map(g => (g === 'everything else' ? otherTotal : (yg[g] || 0)) / yearTotal);
-            });
-
-            const W = 800, H = 200, PADB = 18;
-            const plotH = H - PADB;
-            const x = i => (i / (years.length - 1)) * W;
-            const svgParts = [`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;" role="img" aria-label="Genre listening share by year">`];
-
-            // Bands drawn bottom-up: band k spans cumulative share [0..k) to [0..k]
-            for (let k = 0; k < labels.length; k++) {
-                const upper = [];
-                const lower = [];
-                for (let i = 0; i < years.length; i++) {
-                    let lo = 0;
-                    for (let j = 0; j < k; j++) lo += shares[i][j];
-                    const hi = lo + shares[i][k];
-                    lower.push(`${x(i).toFixed(1)},${(plotH - lo * plotH).toFixed(1)}`);
-                    upper.push(`${x(i).toFixed(1)},${(plotH - hi * plotH).toFixed(1)}`);
-                }
-                const path = 'M' + upper.join(' L') + ' L' + lower.reverse().join(' L') + ' Z';
-                svgParts.push(`<path d="${path}" fill="${TASTE_COLORS[k % TASTE_COLORS.length]}" fill-opacity="0.75"><title>${labels[k]}</title></path>`);
-            }
-
-            // Year labels every few years
-            const step = years.length > 14 ? 3 : 2;
-            for (let i = 0; i < years.length; i += step) {
-                const anchor = i === 0 ? 'start' : (i >= years.length - step ? 'end' : 'middle');
-                svgParts.push(`<text x="${x(i).toFixed(1)}" y="${H - 4}" font-size="10" fill="var(--text-dim)" text-anchor="${anchor}">${years[i]}</text>`);
-            }
-            svgParts.push('</svg>');
-
-            document.getElementById('tasteGraph').innerHTML = svgParts.join('');
-            const legend = document.getElementById('tasteLegend');
-            legend.innerHTML = '';
-            labels.forEach((g, k) => {
-                const chip = document.createElement('span');
-                chip.style.cssText = 'display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--text-dim);';
-                chip.innerHTML = `<span style="width:10px;height:10px;border-radius:2px;background:${TASTE_COLORS[k % TASTE_COLORS.length]};display:inline-block;"></span>${g}`;
-                legend.appendChild(chip);
-            });
-            document.getElementById('tasteSection').style.display = '';
-        }
-
-        function initHistoryFeatures() {
-            loadHistory().then(() => {
-                initThisMonth();
-                initYearInReview();
-                initTimeMachine();
-                initListeningInsights();
-            });
-        }
-
         // ============ START ============
         async function boot() {
             try {
@@ -5687,10 +4188,7 @@
             }
             initData();
             populateYearMenu();
-            initInRotation();
             applyStateFromURL();
-            initNowSpinning();
-            initHistoryFeatures();
         }
         boot();
     </script>

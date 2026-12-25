@@ -40,13 +40,10 @@ jobs:
         run: pip install requests pillow colorthief
 
       - name: Pick up new records from Notion
-        id: notion
-        continue-on-error: true  # listening data still updates; reported at the end
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           DISCOGS_KEY: ${{ secrets.DISCOGS_KEY }}
           DISCOGS_SECRET: ${{ secrets.DISCOGS_SECRET }}
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           RETRY_GAPS: ${{ inputs.retry_gaps && '--retry-gaps' || '' }}
           ALLOW_FEWER: ${{ inputs.allow_fewer && '--allow-fewer' || '' }}
           DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
@@ -57,36 +54,16 @@ jobs:
           fi
           python update_new.py $RETRY_GAPS $ALLOW_FEWER $DRY_RUN
 
-      - name: Update listening data
-        id: lastfm
-        if: ${{ !inputs.dry_run }}
-        continue-on-error: true  # new records are still published; reported at the end
-        env:
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_USER: ${{ secrets.LASTFM_USER }}
-        run: python update_lastplayed.py
-
       - name: Commit and push if changed
         if: ${{ !inputs.dry_run }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add albums.json heatmap_data.json covers.json covers
+          git add albums.json covers.json covers
           if [ -f lookups.json ]; then git add lookups.json; fi
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "Update records and listening data"
+            git commit -m "Update records from Notion"
             git push || (git pull --rebase && git push) || echo "::warning::The site changed during this run, so the next run will redo it"
           fi
-
-      - name: Report problems
-        if: ${{ steps.notion.outcome == 'failure' || steps.lastfm.outcome == 'failure' }}
-        run: |
-          if [ "${{ steps.notion.outcome }}" = failure ]; then
-            echo "::error::New records were not picked up. See the step 'Pick up new records from Notion'"
-          fi
-          if [ "${{ steps.lastfm.outcome }}" = failure ]; then
-            echo "::error::Listening data was not updated. See the step 'Update listening data'"
-          fi
-          exit 1

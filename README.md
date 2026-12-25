@@ -9,13 +9,10 @@ A static gallery site for browsing a physical music collection (CDs + vinyl), po
 - Pulls album data from two Notion databases (CD + Vinyl)
 - Resolves cover art from Cover Art Archive (with iTunes fallback)
 - Fetches genre tags from MusicBrainz
-- Pulls listening stats + full monthly listening history from Last.fm
-  (with fuzzy album matching: pressing variants, EP/promo suffixes, roman
-  numerals, near-miss titles)
-- Generates missing album suggestions for the artists you own and play most
-- Exports everything to static JSON (`albums.json`, `heatmap_data.json`)
+- Generates missing album suggestions for the artists you own most of
+- Exports everything to static JSON (`albums.json`)
   fetched by a single-page site on GitHub Pages
-- A GitHub Action picks up new records from Notion and refreshes listening data.
+- A GitHub Action picks up new records from Notion.
   It is set to run hourly, but GitHub often delays or skips scheduled runs, so
   expect gaps of a few hours
 
@@ -23,8 +20,8 @@ A static gallery site for browsing a physical music collection (CDs + vinyl), po
 
 One record at a time, for three jobs:
 
-- **Choosing something to play.** Shuffled on every visit, with moods (old
-  favourites, never played, barely played, under 40 minutes...), or follow a
+- **Choosing something to play.** Shuffled on every visit, with moods
+  (under 40 minutes, over an hour, new here), or follow a
   genre or artist from the record you are on
 - **Scrobbling.** One button (or `S`) opens the album on OpenScrobbler, using
   the direct scrobble link, then the Discogs id, then a search
@@ -49,23 +46,12 @@ it before the move still work.
 - Grid and list views with adjustable tile sizes
 - Filter by collection (CD/Vinyl), type (Album/EP/Single), genre (searchable,
   alphabetical), release year/decade, and runtime ("I have time...")
-- Time Machine — filter to what you actually listened to in any year, plus
-  "Never played" and "Gathering dust (1 yr+)" views
-- Sort by artist, title, year, recently played, most/least scrobbled, or
-  colour (hue-bucketed rainbow grid)
+- Sort by artist, title, year, date added, or colour (hue-bucketed rainbow grid)
 - Shareable URLs — filters, sort, view, and open album all live in the hash
-- Now Spinning — live banner when something's playing on Last.fm, with a
-  spinning cover that opens the album if it's in the collection
-- Year in Review — any year's plays, month-by-month chart, top albums/artists,
-  and discoveries
-- This Month in History — what this month sounded like in past years, plus
-  first-listen anniversaries
-- One-Month Wonders, Comebacks, and a Taste Over Time genre stream graph
 - Wishlist — heart missing albums in the suggestions panel for record shopping
 - Search across artists and titles (diacritic- and punctuation-insensitive)
 - Album detail modal with metadata, description/bio, and links
-- Stats dashboard with year chart, decade breakdown, top artists, genre breakdown, collection split, and collection vs listening compatibility
-- Scrobble heatmap — cards glow by listening intensity
+- Stats dashboard with year chart, decade breakdown, top artists, genre breakdown and collection split
 - Ambient background — subtle color shifts based on visible album art
 - "Pick One" — pure-wildcard random album selector
 - "I Have Time..." — pick albums that fit your available listening time
@@ -74,14 +60,14 @@ it before the move still work.
 - "Artists to Explore" — genre-based recommendations for expanding your collection
 - "Who Influenced Who" — interactive force-directed graph showing artist connections based on shared genres, with drag-to-explore and click-to-filter
 - "The Shelf" — 3D CSS spine view rendering your collection as album spines on wooden shelves, colour-matched from cover art, with pull-to-preview interaction
-- Album descriptions/bios from Last.fm shown on cards and in the detail modal
+- Album descriptions and bios shown on cards and in the detail modal
 - Clear all filters button and clickable logo to reset everything
 - Collapsible toolbar for mobile browsing
 - Scrobble links (direct or via OpenScrobbler)
 - Scroll-to-top floating button
 - Installable PWA — works offline (network-first data, cache-first cover art)
 - Fully responsive dark theme
-- Test suite (Python matcher unit tests + jsdom tests for both pages) run
+- Test suite (Python updater tests + jsdom tests for both pages) run
   in CI on every push
 
 ## Setting up your own
@@ -106,8 +92,6 @@ Each database needs these properties:
 | MBID | Rich text | MusicBrainz release-group ID |
 | MB URL | URL | MusicBrainz link |
 | Discogs URL | URL | Discogs link |
-| Played! | Multi-select or Select | Whether you've played it |
-| Last Played | Date | When you last listened |
 | Direct Scrobble | URL | Direct scrobble link (optional) |
 
 Create a [Notion integration](https://www.notion.so/my-integrations) and share both databases with it.
@@ -137,10 +121,6 @@ export NOTION_TOKEN="your_notion_integration_token"
 # How MusicBrainz can reach you. Without it, the scripts send a link to this
 # repository, so change this (or DEFAULT_USER_AGENT in mb_client.py) in your copy
 export MB_USER_AGENT="YourAppName/1.0 ( https://github.com/you/your-repo )"
-
-# Optional: Last.fm integration
-export LASTFM_API_KEY="your_lastfm_api_key"    # Free at https://www.last.fm/api/account/create
-export LASTFM_USER="your_lastfm_username"
 ```
 
 ### 5. Run it
@@ -152,29 +132,22 @@ python update_all.py
 This will:
 1. Update your Notion databases with MusicBrainz/Discogs metadata
 2. Export everything, resolve cover art, fetch genres, extract colors
-3. Fetch Last.fm stats and album descriptions (if API key set)
+3. Write album descriptions (if `ANTHROPIC_API_KEY` is set)
 4. Write the data to `albums.json`
 5. Commit and push to GitHub
 
 Options:
-- `--fast` — daily refresh: skips the Notion metadata pass, RPM pass, and all
-  Last.fm fetches (listening data is reused from `albums.json`, which the
-  GitHub Action keeps fresh). Runs in a few seconds.
+- `--fast`: skips the Notion metadata and RPM passes. Runs in a few seconds
 - `--collection=cd|vinyl|both` — limit the Notion metadata/RPM passes to one
   database
 - `--export-only` / `--notion-only` — as they sound
 - `--allow-fewer` — publish even if more than 10 CDs or vinyl have gone
 
-For the full listening-history features, also run
-`python update_lastplayed.py --backfill` once to build `heatmap_data.json`
-from your complete scrobble history.
-
 ### 6. Let GitHub do it
 
 `.github/workflows/update-lastplayed.yml` ("Update site") picks up new records
 without your computer. In the repository's settings, under **Secrets and
-variables > Actions**, add `NOTION_TOKEN`, plus
-`LASTFM_API_KEY` and `LASTFM_USER` for listening data, and `DISCOGS_KEY` and
+variables > Actions**, add `NOTION_TOKEN`, plus `DISCOGS_KEY` and
 `DISCOGS_SECRET` for 33/45 badges.
 
 - It only looks up records the site does not have yet, at most 40 per run. If
@@ -197,7 +170,7 @@ In your repo settings, go to **Pages** and set the source to the `main` branch. 
 
 ## How it works
 
-Album data lives in `albums.json`, which both `index.html` and `classic/index.html` fetch on load. No server, no database, just static files. Listening history (monthly play counts per album/artist) lives in `heatmap_data.json`, fetched lazily for the "This Month in History" and "Year in Review" features. Because the data is separate from the markup, the GitHub Action never touches the pages themselves.
+Album data lives in `albums.json`, which both `index.html` and `classic/index.html` fetch on load. No server, no database, just static files. Because the data is separate from the markup, the GitHub Action never touches the pages themselves.
 
 Note: since data is fetched at runtime, preview locally over HTTP (`python3 -m http.server`) rather than opening `index.html` from `file://`.
 
@@ -207,8 +180,7 @@ The export script maintains several cache files to keep subsequent runs fast:
 - `genre_cache.json` — MusicBrainz genre tags (permanent)
 - `color_cache.json` — dominant colors extracted from covers (permanent)
 - `suggestions_cache.json` — artist discography data (30-day TTL)
-- `lastfm_cache.json` — Last.fm listening stats (24-hour TTL)
-- `description_cache.json` — Last.fm album descriptions (permanent)
+- `description_cache.json` — album descriptions (permanent)
 
 After the first run, only newly added albums trigger network requests.
 
@@ -218,14 +190,14 @@ After the first run, only newly added albums trigger network requests.
 |------|---------|
 | `index.html` | The gallery — HTML, CSS, and JS in one file |
 | `albums.json` | All album + suggestions data, fetched by the site at runtime |
-| `heatmap_data.json` | Monthly listening history per album/artist (Last.fm) |
+| `archive/listening-history.json` | Last.fm plays up to December 2026, kept but not used by the site |
 | `sw.js` | Service Worker for caching cover art images |
 | `update_all.py` | Main script — updates Notion, exports, pushes |
-| `update_lastplayed.py` | Cron script — last played, play counts, listening history |
+| `update_new.py` | Hourly update on GitHub: new records only |
 | `notion_covers.py` | Updates Notion with MusicBrainz/Discogs metadata |
 | `export_notion.py` | Standalone export (used by update_all.py) |
 | `manifest.webmanifest`, `icon-*.png` | PWA install metadata + icons |
-| `tests/` | AlbumMatcher unit tests + jsdom site integration tests (run in CI) |
+| `tests/` | Updater tests + jsdom site integration tests (run in CI) |
 | `*_cache.json` | Local caches to speed up repeated runs (gitignored) |
 
 ## License

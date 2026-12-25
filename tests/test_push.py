@@ -21,16 +21,15 @@ with tempfile.TemporaryDirectory() as tmp:
     git(tmp, "init", "-q", "--bare", "-b", "main", "origin")
     git(tmp, "clone", "-q", "origin", "laptop")
     laptop, other = tmp / "laptop", tmp / "other"
-    for name in ("index.html", "albums.json", "heatmap_data.json"):
+    for name in ("index.html", "albums.json"):
         (laptop / name).write_text("old")
     git(laptop, "add", "-A"); git(laptop, "commit", "-qm", "start"); git(laptop, "push", "-q", "origin", "HEAD:main")
     git(tmp, "clone", "-q", "origin", "other")
 
-    # Elsewhere: a redesign, plus the 15-minute listening update
+    # Elsewhere: a redesign, plus the automatic update
     (other / "index.html").write_text("new site")
     (other / "fonts.css").write_text("new file")
     (other / "albums.json").write_text("cron data")
-    (other / "heatmap_data.json").write_text("cron data")
     git(other, "add", "-A"); git(other, "commit", "-qm", "redesign"); git(other, "push", "-q")
 
     # On the laptop, which has not pulled: a new record
@@ -43,7 +42,6 @@ with tempfile.TemporaryDirectory() as tmp:
 
     git(other, "pull", "-q")
     got = {n: (other / n).read_text() if (other / n).exists() else None
-           for n in ("index.html", "fonts.css", "albums.json", "heatmap_data.json")}
-    assert got == {"index.html": "new site", "fonts.css": "new file", "albums.json": "new record",
-                   "heatmap_data.json": "cron data"}, got
+           for n in ("index.html", "fonts.css", "albums.json")}
+    assert got == {"index.html": "new site", "fonts.css": "new file", "albums.json": "new record"}, got
 print("OK: site changes survive an album update")

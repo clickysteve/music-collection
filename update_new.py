@@ -37,7 +37,7 @@ SETTLE_MINUTES = 10    # on scheduled runs, leave records still being typed in
 FORMATS = (("cd", "CD Collection", site.CD_DATABASE_ID),
            ("vinyl", "Vinyl Collection", site.VINYL_DATABASE_ID))
 # Found by lookups, not stored in Notion
-CARRIED = ("cover_url", "genres", "color", "track_count", "lastfm_plays", "description", "artist_bio")
+CARRIED = ("cover_url", "genres", "color", "description", "artist_bio")
 
 
 def name(a):
@@ -87,30 +87,17 @@ def export():
 
 def carry_over(new, old):
     """Copy what earlier lookups found, so nothing is asked for twice."""
-    exact, by_mbid, by_name, by_date = {}, {}, {}, {}
+    exact, by_mbid = {}, {}
     for fmt, _, _ in FORMATS:
         for p in old[fmt]:
             exact[key(fmt, p), p["mbid"]] = p
-            by_name.setdefault(key(fmt, p), p)
-            by_date.setdefault((fmt, p.get("date_added")), []).append(p)
             if p["mbid"]:
                 by_mbid.setdefault(p["mbid"], p)
     for fmt, _, _ in FORMATS:
         for a in new[fmt]:
             p = exact.get((key(fmt, a), a["mbid"])) or by_mbid.get(a["mbid"])
-            # Correcting a wrong match, or a misspelt name, must not lose the
-            # plays. The date a row was made stays the same, if it is the only one.
-            same_day = by_date.get((fmt, a.get("date_added")), [])
-            heard = p or by_name.get(key(fmt, a)) or (same_day[0] if len(same_day) == 1 else None)
-            if not heard:
-                continue
-            if heard.get("lastfm_plays"):
-                a["lastfm_plays"] = heard["lastfm_plays"]
-            if (heard.get("last_played") or "")[:10] > (a.get("last_played") or "")[:10]:
-                a["last_played"] = heard["last_played"]
-            if not p:
-                continue
-            a.update({f: p[f] for f in CARRIED if f in p and not (f == "cover_url" and a.get("_chosen_cover"))})
+            if p:
+                a.update({f: p[f] for f in CARRIED if f in p and not (f == "cover_url" and a.get("_chosen_cover"))})
 
 
 def look_up_metadata(todo):
@@ -126,7 +113,7 @@ def look_up_metadata(todo):
 
 
 def look_up_extras(todo):
-    """Vinyl speed, artwork, genres, colours and track counts for these records."""
+    """Vinyl speed, artwork, genres and colours for these records."""
     from covers import update_covers
     for a in (vinyl := [a for f, a in todo if f == "vinyl"]):
         a["page_id"] = a["_page_id"]
@@ -138,7 +125,6 @@ def look_up_extras(todo):
     site.fetch_genres([a for a in albums if not a.get("genres")], "new")
     site.extract_dominant_colors([a for a in albums if not a.get("color")], "new")
     update_covers(albums)
-    site.fetch_track_counts([a for a in albums if not a.get("track_count")])
 
 
 def new_choices(albums, covers):
