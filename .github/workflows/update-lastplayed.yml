@@ -77,7 +77,7 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "Update records and listening data"
-            git push || echo "::warning::The site changed during this run, so the next run will redo it"
+            git push || (git pull --rebase && git push) || echo "::warning::The site changed during this run, so the next run will redo it"
           fi
 
       - name: Report problems
