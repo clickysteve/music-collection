@@ -115,6 +115,26 @@ const ask = q => {
     list: [...w.document.querySelectorAll('#hits button')].map(b => b.textContent) };
 };
 const own = (a, t = '') => all.some(x => x.artist.toLowerCase().includes(a) && x.title.toLowerCase().includes(t));
+// The chosen format applies to the search too
+$('#ask').close();
+$('#fmt [data-f="vinyl"]').click();
+$('#own').click();
+check('empty search counts only vinyl', ask('').why.includes(`${data.vinyl.length} vinyl`), ask('').why);
+for (const q of ['green day', 'biffy clyro', 'love', 'u2', 'feeder']) {
+  ask(q);
+  const shown = [...w.document.querySelectorAll('#hits em')].map(e => e.textContent);
+  check(`vinyl only: ${q}`, shown.every(s => /vinyl/i.test(s)) && (shown.length > 0 || $('#verdict').textContent === 'Not on vinyl'), shown.join());
+}
+const feeder = ask('feeder');
+check('vinyl only: a CD is mentioned, not listed', feeder.verdict === 'Not on vinyl' && /by Feeder on CD/.test(feeder.why) && !feeder.list.some(l => /CD/.test(l)), JSON.stringify(feeder));
+check('vinyl only: nothing at all', /^No$/.test(ask('taylor swift').verdict) && /on vinyl or CD/.test(ask('taylor swift').why));
+ask('u2');
+$('#hits button').click();
+check('picking a record keeps the format', $('#fmt [aria-pressed="true"]').dataset.f === 'vinyl');
+$('#moods [data-m="any"]').click();
+$('#fmt [data-f=""]').click();
+$('#own').click();
+
 const table = [
   // µ-Ziq, however it is typed, and while it is being typed
   ...['ziq', 'u-ziq', 'u-zi', 'uziq', 'u ziq', 'mu-ziq', 'mu ziq', 'muziq', 'µ-ziq', 'μ-Ziq', 'ziq royal'].map(q => [q, /^Yes/, 'µ-ziq']),
