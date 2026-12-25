@@ -1,17 +1,31 @@
-name: Update Last Played
+name: Update site
 
 on:
   schedule:
-    # Runs every 15 minutes
-    - cron: '*/15 * * * *'
-  workflow_dispatch:  # Allow manual trigger from GitHub UI
+    # Every hour. GitHub often starts these late, or skips some
+    - cron: '17 * * * *'
+  workflow_dispatch:  # "Run workflow" button on the Actions page
+    inputs:
+      retry_gaps:
+        description: Also look up older records with missing details (slow)
+        type: boolean
+      allow_fewer:
+        description: Publish even if many records have gone from Notion
+        type: boolean
+      dry_run:
+        description: Only say what would change
+        type: boolean
 
 permissions:
   contents: write
 
+concurrency:
+  group: update-site
+
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: Checkout repository
@@ -19,28 +33,54 @@ jobs:
 
       - name: Set up Python
         uses: actions/setup-python@v5
-        env:
-          FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
         with:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install requests
+        run: pip install requests pillow colorthief
 
-      - name: Update last played data
+      - name: Pick up new records from Notion
+        id: notion
+        continue-on-error: true  # listening data still updates; reported at the end
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          MB_USER_AGENT: ${{ secrets.MB_USER_AGENT }}
+          DISCOGS_KEY: ${{ secrets.DISCOGS_KEY }}
+          DISCOGS_SECRET: ${{ secrets.DISCOGS_SECRET }}
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          RETRY_GAPS: ${{ inputs.retry_gaps && '--retry-gaps' || '' }}
+          ALLOW_FEWER: ${{ inputs.allow_fewer && '--allow-fewer' || '' }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          if [ -z "$NOTION_TOKEN" ] || [ -z "$MB_USER_AGENT" ]; then
+            echo "::warning::Add NOTION_TOKEN and MB_USER_AGENT to the repository's secrets to pick up new records"
+            exit 0
+          fi
+          python update_new.py $RETRY_GAPS $ALLOW_FEWER $DRY_RUN
+
+      - name: Update listening data
+        if: ${{ !inputs.dry_run }}
         env:
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_USER: ${{ secrets.LASTFM_USER }}
         run: python update_lastplayed.py
 
       - name: Commit and push if changed
+        if: ${{ !inputs.dry_run }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add albums.json heatmap_data.json
+          git add albums.json heatmap_data.json covers.json covers
+          if [ -f lookups.json ]; then git add lookups.json; fi
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "Update last played data from Last.fm"
-            git push
+            git commit -m "Update records and listening data"
+            git push || echo "::warning::The site changed during this run, so the next run will redo it"
           fi
+
+      - name: Report a problem with Notion
+        if: ${{ steps.notion.outcome == 'failure' }}
+        run: |
+          echo "::error::New records were not picked up. See the step 'Pick up new records from Notion'"
+          exit 1

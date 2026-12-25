@@ -480,6 +480,8 @@ def main() -> None:
 
     import sys as _sys
     recheck = ("--recheck" in _sys.argv) or (os.environ.get("MB_RECHECK", "").strip() in ("1", "true", "yes"))
+    # update_new.py passes the ids of new records; every other row is left alone
+    only_pages = set(filter(None, os.environ.get("NOTION_ONLY_PAGES", "").split(",")))
     miss_cache = {} if recheck else load_miss_cache()
     if recheck:
         print("  (MB_RECHECK on: ignoring negative cache this run)")
@@ -497,6 +499,8 @@ def main() -> None:
 
         for page in results:
             page_id = page["id"]
+            if only_pages and page_id not in only_pages:
+                continue
             props = page.get("properties", {}) or {}
 
             artist = get_text(props.get(PROP_ARTIST))

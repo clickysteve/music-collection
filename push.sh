@@ -1,5 +1,5 @@
 #!/bin/bash
-# Commit everything and push, riding over the 15-minute cron's commits.
+# Commit everything and push, riding over the hourly GitHub Action's commits.
 #
 # Usage:
 #   ./push.sh "commit message"     (message optional, defaults to "Update")
@@ -7,7 +7,7 @@
 # If the push is rejected because the GitHub Action advanced main, this
 # rebases and retries. Conflicts can only happen on the cron's data files
 # (albums.json / heatmap_data.json) — we keep the local version, since the
-# cron re-corrects the data within 15 minutes of the push anyway.
+# next run corrects the data anyway.
 cd "$(dirname "$0")"
 MSG="${1:-Update}"
 

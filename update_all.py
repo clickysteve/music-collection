@@ -15,7 +15,7 @@ Options:
     --fast              Fast daily refresh: skip the Notion metadata pass, the
                         RPM pass, and all Last.fm fetches (play counts, track
                         counts, last-played are reused from albums.json, which
-                        the 15-minute GitHub Action keeps fresh). Still exports
+                        the hourly GitHub Action keeps fresh). Still exports
                         from Notion, resolves covers/genres/colours for new
                         albums, and pushes.
     --collection=X      Limit the Notion metadata + RPM passes to one database:
@@ -23,6 +23,10 @@ Options:
                         includes both collections.
     --notion-only       Just update Notion, skip export/push
     --export-only       Just export + push, skip MusicBrainz lookups
+    --allow-fewer       Publish even if more than 10 records have gone
+
+GitHub picks up new records by itself every hour (see update_new.py). This is
+for a full refresh, or when you do not want to wait.
 
 Environment variables:
     NOTION_TOKEN    - Your Notion integration token
@@ -52,6 +56,9 @@ INDEX_HTML = SITE_DIR / "index.html"
 ALBUMS_JSON = SITE_DIR / "albums.json"
 
 NOTION_API_VERSION = "2022-06-28"
+
+# More records than this disappearing at once looks like a fault, not a clear-out
+MAX_DROP = 10
 
 
 # ---------------------------------------------------------------------------
@@ -250,6 +257,7 @@ def page_to_album(page):
         "rpm": get_select(props, "RPM") or "",
         "date_added": page.get("created_time", ""),
         "page_id": page.get("id", ""),  # internal only; stripped before HTML injection
+        "_edited": page.get("last_edited_time", ""),
     }
 
 
@@ -522,9 +530,9 @@ def reuse_listening_data(all_albums):
     """Fast mode: copy lastfm_plays / track_count / last_played from the
     existing albums.json instead of re-fetching from Last.fm.
 
-    The 15-minute GitHub Action keeps those fields fresh, so a manual run only
-    needs to carry them over. Anything slightly stale is corrected by the cron
-    within 15 minutes of pushing.
+    The hourly GitHub Action keeps those fields fresh, so a manual run only
+    needs to carry them over. Anything slightly stale is corrected by its
+    next run.
     """
     if not ALBUMS_JSON.exists():
         print("  No existing albums.json — cannot reuse listening data (run without --fast)")
@@ -563,11 +571,21 @@ def reuse_listening_data(all_albums):
     return all_albums
 
 
+def check_not_shrunk(old, new, allow=False):
+    """Stop before publishing if Notion returned far fewer records than the site has."""
+    for fmt, label in (("cd", "CDs"), ("vinyl", "vinyl")):
+        was, now = len(old.get(fmt) or []), len(new[fmt])
+        if was - now > MAX_DROP and not allow:
+            print(f"\nStopped, nothing published: Notion returned {now} {label}, the site has {was}.")
+            print("If you really removed that many, run again with --allow-fewer.")
+            sys.exit(1)
+
+
 def write_albums_json(cd_albums, vinyl_albums, suggestions=None):
     """Write album + suggestions data to albums.json.
 
     index.html fetches this file at runtime, so data updates (including the
-    15-minute last-played cron) never have to rewrite the HTML file.
+    hourly GitHub Action) never have to rewrite the HTML file.
     """
     from datetime import datetime, timezone
     data = {
@@ -719,12 +737,16 @@ def resolve_cover_urls(albums, label=""):
 
     def resolve_one(idx, album):
         url = album["cover_url"]
-        try:
-            resp = requests.head(url, allow_redirects=True, timeout=8)
-            if resp.status_code == 200 and "archive.org" in resp.url:
-                return idx, resp.url
-        except Exception:
-            pass
+        # archive.org has slow spells: only a 404 means there is no artwork
+        for timeout in (8, 20, 30):
+            try:
+                resp = requests.head(url, allow_redirects=True, timeout=timeout)
+                if resp.status_code == 200 and "archive.org" in resp.url:
+                    return idx, resp.url
+                if resp.status_code == 404:
+                    break
+            except requests.RequestException:
+                pass
         return idx, None
 
     with ThreadPoolExecutor(max_workers=10) as pool:
@@ -1537,7 +1559,7 @@ def update_rpm_from_albums(vinyl_albums, force=False):
     print("  (No Discogs URL just means no badge could be auto-fetched; the album is still present.)")
 
 
-def export_to_site(fast=False, collection="both"):
+def export_to_site(fast=False, collection="both", allow_fewer=False):
     print(f"\n{'='*60}")
     print("Exporting to GitHub Pages site" + (" (fast mode)" if fast else ""))
     print(f"{'='*60}\n")
@@ -1556,6 +1578,10 @@ def export_to_site(fast=False, collection="both"):
     cd = export_database(CD_DATABASE_ID, "CD Collection", headers)
     vinyl = export_database(VINYL_DATABASE_ID, "Vinyl Collection", headers)
     _mark("Notion export")
+    old = {"cd": [], "vinyl": []}
+    if ALBUMS_JSON.exists():
+        old = json.loads(ALBUMS_JSON.read_text(encoding="utf-8"))
+    check_not_shrunk(old, {"cd": cd, "vinyl": vinyl}, allow_fewer)
     if not fast and collection in ("vinyl", "both"):
         update_rpm_from_albums(vinyl)  # single Notion pass: set RPM badges in place
         _mark("RPM pass")
@@ -1602,6 +1628,12 @@ def export_to_site(fast=False, collection="both"):
 
     write_albums_json(cd, vinyl, suggestions=suggestions)
     print(f"\n  Total: {len(cd)} CDs + {len(vinyl)} vinyl = {len(cd) + len(vinyl)} albums")
+    import update_new
+    keys = {f: {update_new.key(f, a) for a in albums} for f, albums in (("cd", cd), ("vinyl", vinyl))}
+    was = {f: {update_new.key(f, a) for a in old[f]} for f in keys}
+    gaps = sum(bool(update_new.missing(a)) for a in cd + vinyl)
+    print(f"  {sum(len(keys[f] - was[f]) for f in keys)} added, {sum(len(was[f] - keys[f]) for f in keys)} removed, "
+          f"{gaps} with missing details (python update_new.py --gaps lists them)")
     print(f"  Export took {_time.time() - _t0:.1f}s")
 
 
@@ -1617,6 +1649,18 @@ def _run(cmd, **kwargs):
     return subprocess.run(cmd, **kwargs)
 
 
+def git_pull():
+    """Start from what is on GitHub, which adds records and listening data by itself."""
+    before = _run(["git", "rev-parse", "HEAD"]).stdout
+    _run(["git", "fetch", "origin"])
+    pull = _run(["git", "merge", "--ff-only", "origin/main"])
+    if pull.returncode != 0:
+        print(f"  Could not get the latest from GitHub, carrying on:\n{pull.stderr.strip()}")
+    elif _run(["git", "rev-parse", "HEAD"]).stdout != before:
+        print("  Got the latest from GitHub. Restarting with it.\n", flush=True)
+        os.execv(sys.executable, [sys.executable, *sys.argv])
+
+
 def git_push():
     print(f"\n{'='*60}")
     print("Pushing to GitHub")
@@ -1627,11 +1671,12 @@ def git_push():
     # Stage everything we care about. Keep this list in step with the Python
     # files CI compiles — a module that never gets staged (as mb_client.py
     # nearly was) pushes an import error to GitHub Pages and breaks the build.
-    _run(["git", "add", "index.html", "classic/index.html", "albums.json",
-          "heatmap_data.json", "covers.json", "covers", "covers.py",
-          "update_all.py", "update_rpm.py", "update_lastplayed.py",
-          "export_notion.py", "notion_covers.py", "mb_client.py"],
-         check=False)
+    # Only files that exist: one missing name makes git add none of them.
+    files = ["index.html", "classic/index.html", "albums.json",
+             "heatmap_data.json", "covers.json", "covers", "covers.py",
+             "update_all.py", "update_new.py", "update_rpm.py", "update_lastplayed.py",
+             "export_notion.py", "notion_covers.py", "mb_client.py"]
+    _run(["git", "add", *[f for f in files if (SITE_DIR / f).exists()]], check=False)
 
     # Check if there's anything to commit
     result = _run(["git", "diff", "--cached", "--quiet"])
@@ -1657,7 +1702,8 @@ def git_push():
         _run(["git", "fetch", "origin"])
         merge = _run(["git", "merge", "-X", "ours", "--no-ff", "--no-commit", "origin/main"])
         if merge.returncode == 0:
-            _run(["git", "checkout", "HEAD", "--", "albums.json", "heatmap_data.json"])
+            _run(["git", "checkout", "HEAD", "--", "albums.json"])
+            _run(["git", "checkout", "origin/main", "--", "heatmap_data.json"])
             merge = _run(["git", "commit", "--no-edit",
                           "-m", "Merge remote updates (keep local album data)"])
         else:
@@ -1685,11 +1731,13 @@ def main():
     if collection not in ("cd", "vinyl", "both"):
         print("Error: --collection must be cd, vinyl, or both"); sys.exit(1)
 
+    git_pull()
+
     # --fast implies skipping the Notion metadata pass
     if not export_only and not fast:
         update_notion_databases(collection)
     if not notion_only:
-        export_to_site(fast=fast, collection=collection)
+        export_to_site(fast=fast, collection=collection, allow_fewer="--allow-fewer" in args)
         print_failure_summary()
         git_push()
 

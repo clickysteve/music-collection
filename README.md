@@ -15,8 +15,9 @@ A static gallery site for browsing a physical music collection (CDs + vinyl), po
 - Generates missing album suggestions for the artists you own and play most
 - Exports everything to static JSON (`albums.json`, `heatmap_data.json`)
   fetched by a single-page site on GitHub Pages
-- A GitHub Action keeps play counts, last-played dates, and listening history
-  fresh every 15 minutes
+- A GitHub Action picks up new records from Notion and refreshes listening data.
+  It is set to run hourly, but GitHub often delays or skips scheduled runs, so
+  expect gaps of a few hours
 
 ### The home page
 
@@ -160,18 +161,41 @@ Options:
 - `--collection=cd|vinyl|both` — limit the Notion metadata/RPM passes to one
   database
 - `--export-only` / `--notion-only` — as they sound
+- `--allow-fewer` — publish even if more than 10 CDs or vinyl have gone
 
 For the full listening-history features, also run
 `python update_lastplayed.py --backfill` once to build `heatmap_data.json`
 from your complete scrobble history.
 
-### 6. Enable GitHub Pages
+### 6. Let GitHub do it
+
+`.github/workflows/update-lastplayed.yml` ("Update site") picks up new records
+without your computer. In the repository's settings, under **Secrets and
+variables > Actions**, add `NOTION_TOKEN` and `MB_USER_AGENT`, plus
+`LASTFM_API_KEY` and `LASTFM_USER` for listening data, and `DISCOGS_KEY` and
+`DISCOGS_SECRET` for 33/45 badges.
+
+- It only looks up records the site does not have yet, at most 40 per run. If
+  nothing is new, MusicBrainz, Discogs and the rest are not contacted
+- A new record still missing details is tried on up to 3 different days, then
+  left alone. `lookups.json` keeps track
+- Scheduled runs skip a new record edited in the last 10 minutes, so
+  half-typed titles are not looked up
+- It publishes nothing if more than 10 CDs or 10 vinyl have gone, and GitHub
+  emails you that the run failed
+- To run it now: **Actions > Update site > Run workflow**. Tick "Also look up
+  older records with missing details" now and then to retry old gaps
+
+Each run's page lists what was added, removed, and still missing details.
+`python update_new.py --gaps` lists every record with gaps.
+
+### 7. Enable GitHub Pages
 
 In your repo settings, go to **Pages** and set the source to the `main` branch. Your gallery will be live at `https://yourusername.github.io/your-repo-name/`.
 
 ## How it works
 
-Album data lives in `albums.json`, which both `index.html` and `classic/index.html` fetch on load. No server, no database, just static files. Listening history (monthly play counts per album/artist) lives in `heatmap_data.json`, fetched lazily for the "This Month in History" and "Year in Review" features. Because the data is separate from the markup, the 15-minute last-played cron only ever rewrites the JSON files.
+Album data lives in `albums.json`, which both `index.html` and `classic/index.html` fetch on load. No server, no database, just static files. Listening history (monthly play counts per album/artist) lives in `heatmap_data.json`, fetched lazily for the "This Month in History" and "Year in Review" features. Because the data is separate from the markup, the GitHub Action never touches the pages themselves.
 
 Note: since data is fetched at runtime, preview locally over HTTP (`python3 -m http.server`) rather than opening `index.html` from `file://`.
 
