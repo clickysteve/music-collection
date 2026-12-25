@@ -32,19 +32,24 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-# Seconds between requests. 1.5s (~0.67 req/s) leaves margin under the 1 req/s
-# IP limit; override with MB_MIN_INTERVAL for a one-off faster/slower run.
-BASE_INTERVAL = float(os.environ.get("MB_MIN_INTERVAL", "1.5"))
+# Seconds between requests: a third of the 1 req/s IP limit. Override with
+# MB_MIN_INTERVAL for a one-off faster/slower run.
+BASE_INTERVAL = float(os.environ.get("MB_MIN_INTERVAL", "3"))
 
 # When we do get throttled, the interval ratchets up towards this ceiling and
 # decays back down again after a run of clean responses.
-MAX_INTERVAL = 6.0
+MAX_INTERVAL = 10.0
 INTERVAL_GROWTH = 1.4
 DECAY_AFTER_OK = 25          # consecutive good responses before easing off
 
 # A 503 means "you are over the limit right now" — stop for long enough that the
 # rate actually drops, rather than retrying into the same block.
 COOLDOWN_SECONDS = [5.0, 15.0, 45.0]
+
+# After this many requests in a row refused through every cooldown, ask nothing
+# more for GIVE_UP_SECONDS. Later requests fail at once instead of adding load.
+GIVE_UP_AFTER = 2
+GIVE_UP_SECONDS = 1800.0
 
 DEFAULT_USER_AGENT = "MusicCollectionGallery/1.0 ( https://github.com/clickysteve/music-collection )"
 
@@ -64,20 +69,23 @@ requests_made = 0
 _interval = BASE_INTERVAL
 _last_request_at = 0.0
 _consecutive_ok = 0
+_refused = 0                 # requests in a row that never got an answer
+_gave_up_at = 0.0
 
 
 def _load_state() -> None:
     """Inherit the previous process's pace, if it ran recently."""
-    global _interval, _last_request_at
+    global _interval, _last_request_at, _gave_up_at
     try:
         with open(STATE_FILE, "r", encoding="utf-8") as fh:
             state = json.load(fh)
     except (OSError, ValueError):
         return
+    _gave_up_at = max(_gave_up_at, float(state.get("gave_up_at", 0.0)))
     last = float(state.get("last_request_at", 0.0))
     if time.time() - last > STATE_MAX_AGE:
         return
-    _last_request_at = last
+    _last_request_at = max(_last_request_at, last)
     _interval = min(max(float(state.get("interval", BASE_INTERVAL)), BASE_INTERVAL),
                     MAX_INTERVAL)
 
@@ -86,7 +94,8 @@ def _save_state() -> None:
     try:
         tmp = STATE_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"last_request_at": _last_request_at, "interval": _interval}, fh)
+            json.dump({"last_request_at": _last_request_at, "interval": _interval,
+                       "gave_up_at": _gave_up_at}, fh)
         os.replace(tmp, STATE_FILE)
     except OSError:
         pass
@@ -94,6 +103,21 @@ def _save_state() -> None:
 
 _load_state()
 atexit.register(_save_state)
+
+
+def gave_up() -> bool:
+    """Has MusicBrainz been refusing us, here or in a process we started?"""
+    _load_state()
+    return time.time() - _gave_up_at < GIVE_UP_SECONDS
+
+
+def _note_refused() -> None:
+    global _refused, _gave_up_at
+    _refused += 1
+    if _refused >= GIVE_UP_AFTER:
+        _gave_up_at = time.time()
+        _save_state()
+        print("  MusicBrainz keeps refusing requests: not asking it again for now")
 
 
 def user_agent() -> str:
@@ -160,7 +184,8 @@ def _note_throttled() -> None:
 
 
 def _note_ok() -> None:
-    global _interval, _consecutive_ok
+    global _interval, _consecutive_ok, _refused
+    _refused = 0
     _consecutive_ok += 1
     if _consecutive_ok >= DECAY_AFTER_OK and _interval > BASE_INTERVAL:
         _interval = max(_interval / INTERVAL_GROWTH, BASE_INTERVAL)
@@ -188,6 +213,8 @@ def get(url: str, params: Optional[Dict[str, Any]] = None,
     """
     global requests_made
     resp = None
+    if time.time() - _gave_up_at < GIVE_UP_SECONDS:
+        return None
     for attempt in range(len(COOLDOWN_SECONDS) + 1):
         _throttle()
         try:
@@ -196,6 +223,7 @@ def get(url: str, params: Optional[Dict[str, Any]] = None,
         except requests.RequestException:
             resp = None
             if attempt >= len(COOLDOWN_SECONDS):
+                _note_refused()
                 return None
             time.sleep(_cooldown(attempt, None))
             continue
@@ -203,6 +231,7 @@ def get(url: str, params: Optional[Dict[str, Any]] = None,
         if resp.status_code in (429, 503):
             _note_throttled()
             if attempt >= len(COOLDOWN_SECONDS):
+                _note_refused()
                 return resp
             time.sleep(_cooldown(attempt, resp))
             continue

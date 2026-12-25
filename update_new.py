@@ -27,6 +27,7 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
+import mb_client
 import update_all as site
 
 LOOKUPS_JSON = site.SITE_DIR / "lookups.json"
@@ -309,8 +310,13 @@ def main(args=None):
         todo = [(f, a) for f, _, _ in FORMATS for a in new[f] if (f, a["_page_id"]) in ids]
         look_up_extras(todo)
         covers = read_json(site.SITE_DIR / "covers.json", {})
+        refused = mb_client.gave_up()
         for f, a in todo:
-            tries = lookups.pop(key(f, a), {"tries": 0})["tries"] + 1
+            tries = lookups.pop(key(f, a), {"tries": 0})["tries"]
+            if refused and "--retry-gaps" not in args:
+                lookups[key(f, a)] = {"tries": tries, "last": ""}  # not a fair try: again next time
+                continue
+            tries += 1
             if missing(a, covers) and tries < MAX_TRIES and "--retry-gaps" not in args:
                 lookups[key(f, a)] = {"tries": tries, "last": today}
 

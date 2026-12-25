@@ -30,7 +30,10 @@ def no_network(*a, **k):
     raise AssertionError(f"unexpected request: {a}")
 
 
-requests.get = requests.post = requests.head = site.mb_client.get = no_network
+mb = site.mb_client
+ask = mb.get
+mb._gave_up_at, mb.STATE_FILE = 0.0, str(Path(tempfile.mkdtemp()) / "state.json")
+requests.get = requests.post = requests.head = mb.get = no_network
 tmp = Path(tempfile.mkdtemp())
 site.SITE_DIR, site.ALBUMS_JSON, un.LOOKUPS_JSON = tmp, tmp / "albums.json", tmp / "lookups.json"
 notion, looked_up, works = {}, [], True
@@ -253,6 +256,21 @@ i = next(i for i, a in enumerate(real["cd"]) if a.get("lastfm_plays") and days.c
 notion["cd"][i].update(artist="Corrected", title="Name", mbid="")
 out, d = run()
 check("correcting a misspelt name keeps the plays", d["cd"][i]["lastfm_plays"] == real["cd"][i]["lastfm_plays"])
+
+refusals = []
+mb.SESSION.get = lambda *a, **k: refusals.append(1) or type("R", (), {"status_code": 503, "headers": {}})()
+real_sleep, mb.time.sleep = mb.time.sleep, lambda s: None
+with contextlib.redirect_stdout(io.StringIO()):
+    answers = [ask("https://musicbrainz.org/") for _ in range(20)]
+mb.time.sleep = real_sleep
+check("MusicBrainz refusing twice in a row stops the requests", len(refusals) == 8 and answers[-1] is None and mb.gave_up())
+reset()
+notion["cd"].append(record("While refused", "refused"))
+run()
+queued = json.loads((tmp / "lookups.json").read_text())
+check("a lookup it refused is tried again next hour, not counted", queued.get("cd|new artist|while refused") == {"tries": 0, "last": ""})
+mb._gave_up_at = 0.0
+os.remove(mb.STATE_FILE)
 
 file = lambda u: {"Cover": {"files": [{"external": {"url": u}}]}}
 check("chosen covers: Bandcamp yes, filled in by the scripts no",
