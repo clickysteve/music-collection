@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""
+covers.py - makes the site's own fast copies of the cover art.
+
+The home page shows these instead of loading from archive.org, which can take
+seconds per image. For each record with cover art it fetches the largest
+version available and writes two WebP files to covers/:
+
+    <id>-s.webp   up to 320px, shown straight away and in search results
+    <id>-l.webp   up to 1000px, for the big sleeve on sharp screens
+
+covers.json maps each record (MBID, or "Artist|Title" where there is none) to
+[id, page colour]. The id comes from the artwork, so new art gets new files.
+
+update_all.py runs this for new records. To run it alone:
+    pip install requests pillow && python covers.py
+"""
+
+import colorsys
+import hashlib
+import json
+import re
+from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
+from pathlib import Path
+
+SITE_DIR = Path(__file__).parent
+COVERS_DIR = SITE_DIR / "covers"
+COVERS_JSON = SITE_DIR / "covers.json"
+SIZES = (("s", 320, 78), ("l", 1000, 82))
+
+
+def key(album):
+    return album.get("mbid") or f"{album['artist']}|{album['title']}"
+
+
+def art_id(url):
+    """Same artwork, same id, whichever archive.org server or size it is."""
+    path = re.sub(r"^https?://[^/]+", "", url)
+    if "archive.org" in url and "coverartarchive" not in url:
+        path = path.rsplit("/", 1)[-1]
+    path = re.sub(r"_thumb\d+|-250$|/\d+x\d+(bb)?(?=\.)", "", path)
+    return hashlib.sha1(path.encode()).hexdigest()[:12]
+
+
+def candidates(url):
+    """Largest version first, then the one we know exists."""
+    big = re.sub(r"_thumb\d+\.", "_thumb1200.", url)
+    big = re.sub(r"(/front)-250$", r"\1-1200", big)
+    big = re.sub(r"/\d+x\d+(bb)?\.", "/1200x1200bb.", big)
+    # The general address works when the exact server in the link is gone
+    general = re.sub(r"^https?://[^/]+\.archive\.org/\d+/items/", "https://archive.org/download/", big)
+    return list(dict.fromkeys([big, general, re.sub(r"_thumb\d+\.", "_thumb500.", url), url]))
+
+
+def vivid(image):
+    """The most colourful colour covering a fair part of the image, as #rrggbb."""
+    small = image.resize((64, 64)).quantize(10, method=0)
+    palette, best = small.getpalette(), (-1, None)
+    for count, i in small.getcolors():
+        rgb = palette[i * 3:i * 3 + 3]
+        _, s, v = colorsys.rgb_to_hsv(*[c / 255 for c in rgb])
+        best = max(best, ((count / 4096) ** 0.4 * (s * v + 0.06), rgb))
+    return "#%02x%02x%02x" % tuple(best[1])
+
+
+def update_covers(albums):
+    """Fetch covers for records whose artwork we do not have yet."""
+    try:
+        known = json.loads(COVERS_JSON.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        known = {}
+
+    def have(k, url):
+        i = art_id(url)
+        return known.get(k, [""])[0] == i and all((COVERS_DIR / f"{i}-{n}.webp").exists() for n, _, _ in SIZES)
+
+    todo = {}
+    for a in albums:
+        # update_all.py turns coverartarchive.org links into final ones, so any
+        # that are left have no artwork (it checks those again every 2 weeks)
+        if "coverartarchive.org" in (a.get("cover_url") or ""):
+            continue
+        if a.get("cover_url") and not have(key(a), a["cover_url"]):
+            todo.setdefault(key(a), a["cover_url"])
+    if not todo:
+        print("  All covers done.")
+        return
+    try:
+        import requests
+        from PIL import Image
+    except ImportError:
+        print(f"  Pillow not installed: {len(todo)} covers skipped (pip install pillow)")
+        return
+    COVERS_DIR.mkdir(exist_ok=True)
+
+    def one(item):
+        k, url = item
+        i = art_id(url)
+        for u in candidates(url):
+            try:
+                r = requests.get(u, timeout=20)
+                r.raise_for_status()
+                image = Image.open(BytesIO(r.content)).convert("RGB")
+            except Exception:
+                continue
+            for name, size, quality in SIZES:
+                copy = image.copy()
+                copy.thumbnail((size, size), Image.LANCZOS)
+                copy.save(COVERS_DIR / f"{i}-{name}.webp", "WEBP", quality=quality, method=6)
+            return k, [i, vivid(image)]
+        return k, None  # tried again next run
+
+    with ThreadPoolExecutor(8) as pool:
+        found = {k: v for k, v in pool.map(one, todo.items()) if v}
+    known.update(found)
+    tmp = COVERS_JSON.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(dict(sorted(known.items())), ensure_ascii=False, indent=0), encoding="utf-8")
+    tmp.replace(COVERS_JSON)
+    print(f"  Covers: {len(found)} of {len(todo)} new ones saved")
+
+
+if __name__ == "__main__":
+    data = json.loads((SITE_DIR / "albums.json").read_text(encoding="utf-8"))
+    update_covers(data["cd"] + data["vinyl"])

@@ -1569,6 +1569,8 @@ def export_to_site(fast=False, collection="both"):
     _mark("Genres")
     cd = extract_dominant_colors(cd, "CDs")
     vinyl = extract_dominant_colors(vinyl, "Vinyl")
+    from covers import update_covers
+    update_covers(cd + vinyl)
     _mark("Colours")
 
     # Listening data: fetched from Last.fm on full runs, reused from the
@@ -1625,7 +1627,8 @@ def git_push():
     # Stage everything we care about. Keep this list in step with the Python
     # files CI compiles — a module that never gets staged (as mb_client.py
     # nearly was) pushes an import error to GitHub Pages and breaks the build.
-    _run(["git", "add", "index.html", "albums.json", "heatmap_data.json",
+    _run(["git", "add", "index.html", "classic/index.html", "albums.json",
+          "heatmap_data.json", "covers.json", "covers", "covers.py",
           "update_all.py", "update_rpm.py", "update_lastplayed.py",
           "export_notion.py", "notion_covers.py", "mb_client.py"],
          check=False)
@@ -1645,22 +1648,25 @@ def git_push():
             print("  Pushed to GitHub!")
             return
 
-        # Push rejected: the GitHub Action (update-lastplayed.yml) advanced origin
-        # while we were building. Our freshly-exported tree already has the latest
-        # Notion album data AND fresh Last.fm data, so it is authoritative. Keep it
-        # wholesale via an "ours" merge, which records origin/main as merged without
-        # ever producing a conflict, then push again (now a fast-forward). No rebase,
-        # no conflict markers, no manual intervention.
-        print("  Push rejected; remote advanced. Reconciling (keep local build)...")
+        # Push rejected: origin moved on while we were building, either from the
+        # GitHub Action (listening data) or a change to the site itself. Our
+        # album and listening data is fresher, so keep that. Take everything
+        # else from origin: never use "merge -s ours" here, it silently throws
+        # away site changes made elsewhere.
+        print("  Push rejected; remote advanced. Merging (keeping local data)...")
         _run(["git", "fetch", "origin"])
-        merge = _run(["git", "merge", "-s", "ours", "--no-edit",
-                      "-m", "Merge remote last-played updates (keep local rebuild)",
-                      "origin/main"])
+        merge = _run(["git", "merge", "-X", "ours", "--no-ff", "--no-commit", "origin/main"])
+        if merge.returncode == 0:
+            _run(["git", "checkout", "HEAD", "--", "albums.json", "heatmap_data.json"])
+            merge = _run(["git", "commit", "--no-edit",
+                          "-m", "Merge remote updates (keep local album data)"])
+        else:
+            _run(["git", "merge", "--abort"])
         if merge.returncode != 0:
             print(f"  Merge failed:\n{merge.stderr.strip()}")
 
     print("  Failed to push after retries. Run manually: "
-          "git fetch && git merge -s ours --no-edit origin/main && git push")
+          "git pull --no-rebase && git push")
 
 
 # ---------------------------------------------------------------------------

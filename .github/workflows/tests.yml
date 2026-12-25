@@ -19,13 +19,13 @@ jobs:
           python-version: '3.11'
 
       - name: Python syntax check
-        run: python -m py_compile update_all.py update_lastplayed.py export_notion.py notion_covers.py update_rpm.py
+        run: python -m py_compile update_all.py update_lastplayed.py export_notion.py notion_covers.py update_rpm.py covers.py
 
       - name: Install Python deps
         run: pip install requests
 
       - name: AlbumMatcher unit tests
-        run: python tests/test_matcher.py
+        run: python tests/test_matcher.py && python tests/test_push.py
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -38,4 +38,4 @@ jobs:
 
       - name: Site integration tests
         working-directory: tests
-        run: node site.test.mjs
+        run: node site.test.mjs && node home.test.mjs
