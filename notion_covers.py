@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import os
 import time
+import unicodedata
 import json
 import re
 import difflib
@@ -221,16 +222,45 @@ def normalise(s: str) -> str:
     s = s.replace("’", "'")
     s = re.sub(r"\(.*?\)", "", s)
     s = re.sub(r"\[.*?\]", "", s)
-    s = re.sub(r"[^a-z0-9]+", " ", s)
-    s = re.sub(r"\s+", " ", s).strip()
-    return s
+    # Fold accents, but keep other alphabets: Japanese titles are titles too
+    s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
+    return re.sub(r"[\W_]+", " ", s).strip()
+
+
+def symbols_only(s: str) -> bool:
+    """Titles like Beak>'s ">>", which have no words to compare or search for."""
+    return not re.search(r"[^\W_]", s or "")
 
 
 def similarity(a: str, b: str) -> float:
+    if symbols_only(a) or symbols_only(b):
+        return float("".join((a or "").split()) == "".join((b or "").split()) != "")
     a_n, b_n = normalise(a), normalise(b)
     if not a_n or not b_n:
         return 0.0
     return difflib.SequenceMatcher(None, a_n, b_n).ratio()
+
+
+def artist_similarity(artist: str, obj: Dict[str, Any]) -> float:
+    """Best match against the credit, each artist's own name and their aliases
+    (MusicBrainz files Haru Nemuri under her Japanese name)."""
+    names = [extract_artist_credit(obj)]
+    for item in obj.get("artist-credit", []) or []:
+        if isinstance(item, dict):
+            person = item.get("artist") or {}
+            names += [item.get("name", ""), person.get("name", "")]
+            names += [al.get("name", "") for al in person.get("aliases") or []]
+    words = set(normalise(artist).split())
+    if words and any(words <= set(normalise(n).split()) for n in names):
+        return 1.0  # "Hives, The", or "Captain Beefheart" of "... & His Magic Band"
+    return max(similarity(artist, n) for n in names)
+
+
+def plausible(artist_sim: float, title: str, found: str) -> bool:
+    """Both halves must match. A perfect title by someone else is another record."""
+    t, f = normalise(title), normalise(found)
+    longer = len(t.split()) >= 3 and f.startswith(t + " ")
+    return artist_sim >= 0.8 and (similarity(title, found) >= 0.6 or longer)
 
 
 def extract_artist_credit(obj: Dict[str, Any]) -> str:
@@ -250,6 +280,8 @@ def mb_get_json(url: str, params: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 
 
 def mb_search_release(artist: str, title: str) -> List[Dict[str, Any]]:
+    if symbols_only(title):
+        return []  # nothing to search for: the artist's albums are tried next
     queries = [
         f'release:"{title}" AND artist:"{artist}"',
         f'release:"{title}"',
@@ -267,9 +299,12 @@ def mb_search_release_group(artist: str, title: str) -> List[Dict[str, Any]]:
         f'releasegroup:"{title}" AND artist:"{artist}"',
         f'releasegroup:"{title}"',
     ]
+    limit = TOP_CANDIDATES
+    if symbols_only(title):
+        queries, limit = [f'artist:"{artist}"'], 100
     url = "https://musicbrainz.org/ws/2/release-group/"
     for q in queries:
-        data = mb_get_json(url, {"query": q, "fmt": "json", "limit": TOP_CANDIDATES})
+        data = mb_get_json(url, {"query": q, "fmt": "json", "limit": limit})
         if data and data.get("release-groups"):
             return data["release-groups"] or []
     return []
@@ -279,9 +314,11 @@ def pick_best_release(artist: str, title: str, releases: List[Dict[str, Any]]) -
     best_rel_id, best_rg_id, best_score = None, None, -1.0
     for rel in releases:
         rel_title = rel.get("title", "")
-        rel_artist = extract_artist_credit(rel)
+        artist_sim = artist_similarity(artist, rel)
+        if not plausible(artist_sim, title, rel_title):
+            continue
 
-        score = 0.62 * similarity(title, rel_title) + 0.38 * similarity(artist, rel_artist)
+        score = 0.62 * similarity(title, rel_title) + 0.38 * artist_sim
 
         if (rel.get("status") or "").lower() == "official":
             score += 0.02
@@ -304,9 +341,11 @@ def pick_best_release_group(artist: str, title: str, rgs: List[Dict[str, Any]]) 
     best_rg_id, best_score = None, -1.0
     for rg in rgs:
         rg_title = rg.get("title", "")
-        rg_artist = extract_artist_credit(rg)
+        artist_sim = artist_similarity(artist, rg)
+        if not plausible(artist_sim, title, rg_title):
+            continue
 
-        score = 0.62 * similarity(title, rg_title) + 0.38 * similarity(artist, rg_artist)
+        score = 0.62 * similarity(title, rg_title) + 0.38 * artist_sim
         if (rg.get("primary-type") or "").lower() == "album":
             score += 0.01
 

@@ -39,6 +39,8 @@ def art_id(url):
     path = re.sub(r"^https?://[^/]+", "", url)
     if "archive.org" in url and "coverartarchive" not in url:
         path = path.rsplit("/", 1)[-1]
+    if "bcbits.com" in url:
+        path = re.sub(r"_\d+\.", ".", path)
     path = re.sub(r"_thumb\d+|-250$|/\d+x\d+(bb)?(?=\.)", "", path)
     return hashlib.sha1(path.encode()).hexdigest()[:12]
 
@@ -48,6 +50,7 @@ def candidates(url):
     big = re.sub(r"_thumb\d+\.", "_thumb1200.", url)
     big = re.sub(r"(/front)-250$", r"\1-1200", big)
     big = re.sub(r"/\d+x\d+(bb)?\.", "/1200x1200bb.", big)
+    big = re.sub(r"(bcbits\.com/img/a\d+)_\d+\.", r"\1_10.", big)
     # The general address works when the exact server in the link is gone
     general = re.sub(r"^https?://[^/]+\.archive\.org/\d+/items/", "https://archive.org/download/", big)
     return list(dict.fromkeys([big, general, re.sub(r"_thumb\d+\.", "_thumb500.", url), url]))
@@ -75,14 +78,17 @@ def update_covers(albums):
         i = art_id(url)
         return known.get(k, [""])[0] == i and all((COVERS_DIR / f"{i}-{n}.webp").exists() for n, _, _ in SIZES)
 
-    todo = {}
-    for a in albums:
+    # Copies of one record share a cover. One chosen in Notion comes first.
+    todo, seen = {}, set()
+    for a in sorted(albums, key=lambda a: not a.get("_chosen_cover")):
         # update_all.py turns coverartarchive.org links into final ones, so any
         # that are left have no artwork (it checks those again every 2 weeks)
         if "coverartarchive.org" in (a.get("cover_url") or ""):
             continue
-        if a.get("cover_url") and not have(key(a), a["cover_url"]):
-            todo.setdefault(key(a), a["cover_url"])
+        if a.get("cover_url") and key(a) not in seen:
+            seen.add(key(a))
+            if not have(key(a), a["cover_url"]):
+                todo[key(a)] = a["cover_url"]
     if not todo:
         print("  All covers done.")
         return

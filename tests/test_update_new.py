@@ -188,3 +188,72 @@ _, d = run()
 check("a suggestion you buy is no longer suggested",
       s["missing"][0]["title"] not in [m["title"] for x in d["suggestions"] if x["artist"] == s["artist"] for m in x["missing"]])
 print("OK")
+
+reset()
+v = notion["vinyl"][0]
+v["_chosen_cover"] = v["cover_url"] = "https://f4.bcbits.com/img/a123_2.jpg"
+out, d = run("--dry-run")
+check("dry run: a chosen cover is reported, not fetched", "Cover chosen in Notion" in out and d["vinyl"][0] == real["vinyl"][0])
+art_ids = lambda albums: (tmp / "covers.json").write_text(json.dumps({**json.loads((tmp / "covers.json").read_text()),
+                          **{covers.key(a): [covers.art_id(a["cover_url"]), "#123456"] for a in albums}}))
+covers.update_covers = art_ids
+out, d = run()
+check("a cover chosen in Notion replaces the old one, without a lookup",
+      d["vinyl"][0]["cover_url"].endswith("a123_2.jpg") and not looked_up and "Cover chosen in Notion" in out)
+fetched = []
+covers.update_covers = fetched.extend
+out, d = run()
+check("and is not fetched again", not fetched and "Nothing has changed" in out)
+
+reset()
+v = notion["vinyl"][0]
+v["_chosen_cover"] = v["cover_url"] = "https://example.com/gone.jpg"
+out, d = run()
+check("one that cannot be fetched leaves the old cover", d["vinyl"][0]["cover_url"] == real["vinyl"][0]["cover_url"] and "Could not fetch" in out)
+run()
+check("and is not tried twice in a day", len(fetched) == 1)
+
+reset()
+covers.update_covers = save_covers
+i = next(i for i, a in enumerate(real["vinyl"]) if a.get("lastfm_plays") and a["mbid"])
+notion["vinyl"][i]["mbid"] = ""
+out, d = run()
+check("correcting a match keeps the plays", d["vinyl"][i]["lastfm_plays"] == real["vinyl"][i]["lastfm_plays"]
+      and d["vinyl"][i]["mbid"] != real["vinyl"][i]["mbid"])
+
+reset()
+os.environ.update(DISCOGS_KEY="test", DISCOGS_SECRET="test")
+asked = []
+un.discogs_image = lambda url: asked.append(url) or "https://i.discogs.com/x.jpg"
+bare = next(i for i, a in enumerate(notion["vinyl"]) if covers.key(a) not in real_covers)
+notion["vinyl"][bare]["discogs_url"] = "https://www.discogs.com/release/123-Someone"
+other = [a for a in notion["cd"] + notion["vinyl"] if covers.key(a) not in real_covers and "/release/" in a["discogs_url"] or
+         covers.key(a) not in real_covers and "/master/" in a["discogs_url"]]
+out, d = run()
+check("no artwork but a Discogs link: that picture", d["vinyl"][bare]["cover_url"] == "https://i.discogs.com/x.jpg"
+      and len(asked) <= len(other) and not looked_up)
+asked.clear()
+run()
+check("asked for once", not asked)
+for v in ("DISCOGS_KEY", "DISCOGS_SECRET"):
+    del os.environ[v]
+
+file = lambda u: {"Cover": {"files": [{"external": {"url": u}}]}}
+check("chosen covers: Bandcamp yes, filled in by the scripts no",
+      site.chosen_cover(file("https://f4.bcbits.com/img/a1_10.jpg")) == "https://f4.bcbits.com/img/a1_2.jpg"
+      and not site.chosen_cover(file("https://ia1.us.archive.org/1/x.jpg")) and not site.chosen_cover({}))
+
+os.environ.setdefault("NOTION_DATABASE_ID", "test")
+import notion_covers as nc
+rg = lambda title, name, *aliases: {"id": title + "/" + name, "title": title, "artist-credit": [
+    {"name": name, "artist": {"name": name, "aliases": [{"name": x} for x in aliases]}}]}
+best = lambda artist, title, *found: nc.pick_best_release_group(artist, title, list(found))[0]
+check("same title by someone else is not a match", not best("CoryaYo", "Rated R", rg("Rated R", "Rydah J. Klyde"))
+      and not best("Hog Wyld", "Wyld", rg("Wyld", "Wyld")))
+check("another album by the same artist is not a match",
+      not best("Does it Offend You Yeah?", "You Have No Idea What You're Getting Yourself Into",
+               rg("Don\u2019t Say We Didn\u2019t Warn You", "Does It Offend You, Yeah?")))
+check("titles made of symbols match exactly", best("Beak>", ">>", rg(">>>>", "BEAK>"), rg(">>", "BEAK>")) == ">>/BEAK>"
+      and not best("Beak>", ">>", rg(">>>>", "BEAK>")))
+check("Japanese titles, and names filed under an alias", best("Haru Nemuri", "\u6625\u3068\u4fee\u7f85", rg("\u6625\u3068\u4fee\u7f85", "\u6625\u306d\u3080\u308a", "Haru Nemuri")))
+check("names in another order", best("Hives, The", "Tyrannosaurus Hives", rg("Tyrannosaurus Hives", "The Hives")))

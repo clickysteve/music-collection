@@ -42,13 +42,14 @@ except ImportError:
 
 
 def _normalize_for_match(s):
-    s = s.lower()
+    s = raw = s.lower()
     s = s.replace("&", "and")
     s = re.sub(r"[^\w\s]", "", s)
     s = re.sub(r"\s+", " ", s).strip()
     # Strip leading articles (the, a, an)
     s = re.sub(r"^(the|a|an)\s+", "", s)
-    return s
+    # Beak>'s ">>" and ">>>>" have no words: compare them as they are
+    return s or re.sub(r"\s+", "", raw)
 
 
 # Trailing parenthetical variants in collection titles: "Swim (blue)",
@@ -259,6 +260,10 @@ class AlbumMatcher:
                     found.append(coll)
                 elif len(nart) >= 6 and coll.startswith(nart + " "):
                     found.append(coll)
+                # A long name inside a longer credit, in any order: "Colonel
+                # Claypool's Fearless Flying Frog Brigade, Les Claypool"
+                elif len(coll.split()) >= 4 and set(coll.split()) <= set(nart.split()):
+                    found.append(coll)
         self._artist_memo[artist] = found
         return found
 
@@ -365,6 +370,7 @@ def load_heatmap():
 def lastfm_get(params):
     """Ask Last.fm, or stop the whole run. Carrying on with part of the data
     would save wrong counts and mark scrobbles we never saw as counted."""
+    data = {}
     for attempt in range(4):
         if attempt:
             time.sleep(2 ** attempt)
@@ -382,6 +388,9 @@ def lastfm_get(params):
         problem = f"{resp.status_code}: {data.get('message') or 'no reason given'} (error {data.get('error', '?')})"
         if resp.status_code < 500 and resp.status_code != 429:
             break  # refused, so asking again will not help
+    if data.get("error") == 33:  # since December 2026 this needs a paid account
+        print("::warning::Listening data is not updating: Last.fm now only answers paid (Pro) accounts")
+        sys.exit(0)  # known and not fixable here, so not a failure every hour
     print(f"\nStopped, nothing saved: Last.fm said {problem}")
     sys.exit(1)
 

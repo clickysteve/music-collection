@@ -22,6 +22,7 @@ It never commits. Environment variables are the same as for update_all.py.
 
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -74,25 +75,33 @@ def export():
         out[fmt] = site.clean_album_data(albums)
         for clean, raw, when in zip(out[fmt], albums, edited):
             clean["_page_id"], clean["_edited"] = raw["page_id"], when or ""
+            clean["_chosen_cover"] = raw.get("_chosen_cover") or ""
     return out
 
 
 def carry_over(new, old):
     """Copy what earlier lookups found, so nothing is asked for twice."""
-    exact, by_mbid = {}, {}
+    exact, by_mbid, by_name = {}, {}, {}
     for fmt, _, _ in FORMATS:
         for p in old[fmt]:
             exact[key(fmt, p), p["mbid"]] = p
+            by_name.setdefault(key(fmt, p), p)
             if p["mbid"]:
                 by_mbid.setdefault(p["mbid"], p)
     for fmt, _, _ in FORMATS:
         for a in new[fmt]:
             p = exact.get((key(fmt, a), a["mbid"])) or by_mbid.get(a["mbid"])
+            # Correcting a wrong MusicBrainz match must not lose the plays
+            heard = p or by_name.get(key(fmt, a))
+            if not heard:
+                continue
+            if heard.get("lastfm_plays"):
+                a["lastfm_plays"] = heard["lastfm_plays"]
+            if (heard.get("last_played") or "")[:10] > (a.get("last_played") or "")[:10]:
+                a["last_played"] = heard["last_played"]
             if not p:
                 continue
-            a.update({f: p[f] for f in CARRIED if f in p})
-            if (p.get("last_played") or "")[:10] > (a.get("last_played") or "")[:10]:
-                a["last_played"] = p["last_played"]
+            a.update({f: p[f] for f in CARRIED if f in p and not (f == "cover_url" and a.get("_chosen_cover"))})
 
 
 def look_up_metadata(todo):
@@ -115,12 +124,88 @@ def look_up_extras(todo):
     if vinyl:
         site.update_rpm_from_albums(vinyl)
     albums = [a for _, a in todo]
-    no_art = [a for a in albums if "coverartarchive.org" in (a["cover_url"] or "")]
+    no_art = [a for a in albums if not a.get("_chosen_cover") and "coverartarchive.org" in (a["cover_url"] or "")]
     site.itunes_cover_fallback(site.resolve_cover_urls(no_art, "new"), "new")
     site.fetch_genres([a for a in albums if not a.get("genres")], "new")
     site.extract_dominant_colors([a for a in albums if not a.get("color")], "new")
     update_covers(albums)
     site.fetch_track_counts([a for a in albums if not a.get("track_count")])
+
+
+def new_choices(albums, covers):
+    """Records whose cover was chosen in Notion and is not on the site yet."""
+    from covers import art_id
+    found = {}
+    for a in albums:
+        if a.get("_chosen_cover") and site_cover_key(a) not in found:
+            found[site_cover_key(a)] = a
+    return [a for k, a in found.items() if covers.get(k, [""])[0] != art_id(a["_chosen_cover"])]
+
+
+def use_chosen_covers(new, old, covers, tries, today):
+    """Fetch covers chosen in Notion. One that cannot be fetched leaves the old one in place."""
+    from covers import update_covers
+    todo = [a for a in new_choices(new["cd"] + new["vinyl"], covers)
+            if tries.get(a["_chosen_cover"], {"last": ""})["last"] < today
+            and tries.get(a["_chosen_cover"], {"tries": 0})["tries"] < MAX_TRIES]
+    if todo:
+        update_covers(todo)
+        covers = read_json(site.SITE_DIR / "covers.json", {})
+    failed = {a["_chosen_cover"] for a in new_choices(new["cd"] + new["vinyl"], covers)}
+    for a in todo:
+        url = a["_chosen_cover"]
+        if url in failed:
+            tries[url] = {"tries": tries.get(url, {"tries": 0})["tries"] + 1, "last": today}
+        else:
+            tries.pop(url, None)
+    before = {}
+    for f, _, _ in FORMATS:
+        for p in old[f]:
+            before[key(f, p)] = p.get("cover_url") or ""
+        for a in new[f]:
+            if a.get("_chosen_cover") in failed:
+                a["cover_url"] = before.get(key(f, a), "")
+    return [a for a in todo if a["_chosen_cover"] not in failed], [a for a in todo if a["_chosen_cover"] in failed]
+
+
+def discogs_image(url):
+    """The main picture on a Discogs release or master page, or None."""
+    import update_rpm
+    m = re.search(r"/(release|master)/(\d+)", url)
+    r = site.requests.get(f"{update_rpm.DISCOGS_BASE}/{m[1]}s/{m[2]}", headers=update_rpm.discogs_headers(),
+                          params=update_rpm.discogs_params(), timeout=20)
+    images = r.json().get("images") or [] if r.ok else []
+    images.sort(key=lambda i: i.get("type") != "primary")
+    return images[0].get("uri") if images else None
+
+
+def use_discogs_covers(albums, covers, tries, today):
+    """Records with a Discogs link and no artwork from anywhere else."""
+    from covers import update_covers
+    if not (os.environ.get("DISCOGS_KEY") and os.environ.get("DISCOGS_SECRET")):
+        return []
+    done = []
+    for a in albums:
+        url = a.get("discogs_url") or ""
+        t = tries.get(url, {"tries": 0, "last": ""})
+        if (site_cover_key(a) in covers or a.get("_chosen_cover") or not re.search(r"/(release|master)/\d", url)
+                or t["last"] >= today or t["tries"] >= MAX_TRIES):
+            continue
+        try:
+            image = discogs_image(url)
+        except Exception as e:
+            print(f"  Discogs did not answer for {name(a)}: {type(e).__name__}")
+            image = None
+        if image:
+            before, a["cover_url"] = a["cover_url"], image
+            update_covers([a])
+            if site_cover_key(a) in read_json(site.SITE_DIR / "covers.json", {}):
+                tries.pop(url, None)
+                done.append(a)
+                continue
+            a["cover_url"] = before
+        tries[url] = {"tries": t["tries"] + 1, "last": today}
+    return done
 
 
 def trim_suggestions(suggestions, albums):
@@ -218,8 +303,15 @@ def main(args=None):
             if missing(a, covers) and tries < MAX_TRIES and "--retry-gaps" not in args:
                 lookups[key(f, a)] = {"tries": tries, "last": today}
 
-    lookups = {k: v for k, v in lookups.items() if k in new_keys}
     everything = new["cd"] + new["vinyl"]
+    chosen_urls = {a["_chosen_cover"] for a in everything} | {a["discogs_url"] for a in everything}
+    lookups = {k: v for k, v in lookups.items() if k in new_keys or k in chosen_urls}
+    recovered, unreachable = (new_choices(everything, covers), []) if dry else \
+        use_chosen_covers(new, old, covers, lookups, today)
+    if not dry:
+        covers = read_json(site.SITE_DIR / "covers.json", {})
+        from_discogs = use_discogs_covers(everything, covers, lookups, today)
+        covers = read_json(site.SITE_DIR / "covers.json", {})
     # Again from the current rows: the lookups above replaced them
     added = [a for f, _, _ in FORMATS for a in new[f] if key(f, a) not in old_keys]
     gaps = [a for a in added if missing(a, covers)]
@@ -231,6 +323,9 @@ def main(args=None):
     lines += [f"- Added: {name(a)}" + (f" (no {', '.join(missing(a, covers))})" if a in gaps and not dry else "")
               for a in added]
     lines += [f"- Removed: {name(a)}" for a in removed]
+    lines += [f"- Cover chosen in Notion: {name(a)} ({a['_chosen_cover'].split('/')[2]})" for a in recovered]
+    lines += [f"- Cover from Discogs: {name(a)}" for a in ([] if dry else from_discogs)]
+    lines += [f"- Could not fetch the cover chosen in Notion: {name(a)}" for a in unreachable]
     lines += [f"- Edited in the last {SETTLE_MINUTES} minutes, next time: {name(a)}" for a in waiting]
     if added or "--retry-gaps" in args:
         lines += [] if dry else gap_lines(everything, covers)

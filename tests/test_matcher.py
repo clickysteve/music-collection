@@ -176,6 +176,17 @@ class TestAlbumMatcher(unittest.TestCase):
         self.assertIsNotNone(
             m.match("Frank Zappa", "Frank Zappa Meets the Mothers of Prevention"))
 
+    def test_long_name_in_another_order(self):
+        m = AlbumMatcher([{"artist": "Colonel Les Claypool's Fearless Flying Frog Brigade",
+                           "title": "Return of the Live Frogs: Volume 1"}])
+        self.assertIsNotNone(m.match("Colonel Claypool's Fearless Flying Frog Brigade, Les Claypool",
+                                     "Return of the Live Frogs, Volume 1"))
+
+    def test_symbol_titles_stay_apart(self):
+        m = AlbumMatcher([{"artist": "Beak>", "title": ">>"}, {"artist": "Beak>", "title": ">>>>"}])
+        self.assertIsNotNone(m.match("Beak>", ">>"))
+        self.assertNotEqual(m.match("Beak>", ">>"), m.match("Beak>", ">>>>"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

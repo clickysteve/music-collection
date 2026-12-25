@@ -41,6 +41,7 @@ import subprocess
 import sys
 import unicodedata
 from pathlib import Path
+from urllib.parse import urlparse
 
 import mb_client
 
@@ -222,12 +223,31 @@ def get_formula_string(props, name):
     return ""
 
 
+# Artwork the scripts filled in themselves, rather than chosen by hand
+_AUTO_COVER_HOSTS = ("archive.org", "coverartarchive.org", "mzstatic.com")
+
+
+def chosen_cover(props):
+    """A cover link put in Notion by hand: it wins over anything looked up.
+
+    Images uploaded to Notion are skipped, because their links expire.
+    """
+    for f in props.get("Cover", {}).get("files") or []:
+        url = (f.get("external") or {}).get("url") or ""
+        host = (urlparse(url).hostname or "")
+        if url.startswith("https://") and not any(host == h or host.endswith("." + h) for h in _AUTO_COVER_HOSTS):
+            # Bandcamp: 350px here; covers.py asks for the full size
+            return re.sub(r"(bcbits\.com/img/a\d+)_\d+\.", r"\1_2.", url)
+    return ""
+
+
 def page_to_album(page):
     props = page["properties"]
     artist = get_title(props)
     title = get_rich_text(props, "Title")
     mbid = get_rich_text(props, "MBID")
     runtime = get_number(props, "Runtime")
+    chosen = chosen_cover(props)
 
     played_prop = props.get("Played!", {})
     if played_prop.get("type") == "multi_select":
@@ -245,7 +265,8 @@ def page_to_album(page):
         "artist": artist, "title": title,
         "year": get_number(props, "Year"), "type": get_select(props, "Type"),
         "runtime": runtime, "length": length,
-        "cover_url": f"https://coverartarchive.org/release-group/{mbid}/front-250" if mbid else "",
+        "cover_url": chosen or (f"https://coverartarchive.org/release-group/{mbid}/front-250" if mbid else ""),
+        "_chosen_cover": chosen,
         "mbid": mbid, "mb_url": get_url(props, "MB URL"),
         "discogs_url": get_url(props, "Discogs URL"),
         "scrobble": get_select(props, "Scrobble") or get_rich_text(props, "Scrobble"),
@@ -705,6 +726,8 @@ def resolve_cover_urls(albums, label=""):
     skipped_miss = 0
     for i, a in enumerate(albums):
         mbid = a.get("mbid", "")
+        if a.get("_chosen_cover"):
+            continue
         if mbid and mbid in cache:
             albums[i]["cover_url"] = cache[mbid]
             cached_count += 1
@@ -1080,13 +1103,13 @@ def fetch_lastfm_data(all_albums):
 def _normalize_for_match(s):
     """Normalize a string for fuzzy matching: strip punctuation, articles, normalize whitespace."""
     import re as _re
-    s = s.lower()
+    s = raw = s.lower()
     s = s.replace("&", "and")
     s = _re.sub(r"[^\w\s]", "", s)  # Strip punctuation
     s = _re.sub(r"\s+", " ", s).strip()
     # Strip leading articles (the, a, an)
     s = _re.sub(r"^(the|a|an)\s+", "", s)
-    return s
+    return s or _re.sub(r"\s+", "", raw)
 
 
 def _apply_lastfm(albums, cache):
