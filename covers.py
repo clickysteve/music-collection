@@ -67,6 +67,12 @@ def vivid(image):
     return "#%02x%02x%02x" % tuple(best[1])
 
 
+def same_picture(a, b):
+    """True for two copies of one artwork, whatever their sizes."""
+    pixels = [list(i.convert("RGB").resize((12, 12)).tobytes()) for i in (a, b)]
+    return sum(abs(x - y) for x, y in zip(*pixels)) / len(pixels[0]) < 14
+
+
 def update_covers(albums):
     """Fetch covers for records whose artwork we do not have yet."""
     try:
@@ -110,6 +116,12 @@ def update_covers(albums):
                 image = Image.open(BytesIO(r.content)).convert("RGB")
             except Exception:
                 continue
+            # A small copy of artwork we already have in better quality: keep ours
+            ours = COVERS_DIR / f"{known.get(k, [''])[0]}-l.webp"
+            if max(image.size) < 700 and ours.exists():
+                old = Image.open(ours).convert("RGB")
+                if max(old.size) > max(image.size) and same_picture(old, image):
+                    image = old
             for name, size, quality in SIZES:
                 copy = image.copy()
                 copy.thumbnail((size, size), Image.LANCZOS)

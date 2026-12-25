@@ -91,6 +91,21 @@ $('#view').click();
 check('choosing a format keeps the counts', counts().includes('CD ' + data.cd.length));
 $('#fmt [data-f=""]').click();
 
+// Typing anywhere starts a search
+const press = (key, extra = {}) => w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true, ...extra }));
+press('b', { ctrlKey: true });
+press('ArrowRight');
+check('shortcuts and arrows do not open the search', !$('#ask').open);
+press('b');
+check('typing opens the search, ready for the letters', $('#ask').open && w.document.activeElement === $('#q') && $('#q').value === '');
+$('#ask').close();
+$('#view').click();
+w.scrollTo = () => {};
+press('b');
+check('typing in the grid goes to its search box', !$('#ask').open && w.document.activeElement === $('#gq'));
+w.document.activeElement.blur();
+$('#view').click();
+
 // Do I own it?
 $('#own').click();
 const ask = q => {
