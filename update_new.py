@@ -220,6 +220,8 @@ def main(args=None):
 
     lookups = {k: v for k, v in lookups.items() if k in new_keys}
     everything = new["cd"] + new["vinyl"]
+    # Again from the current rows: the lookups above replaced them
+    added = [a for f, _, _ in FORMATS for a in new[f] if key(f, a) not in old_keys]
     gaps = [a for a in added if missing(a, covers)]
     lines = [f"**{len(added)} added, {len(removed)} removed, {len(gaps)} new with missing details** "
              f"({len(new['cd'])} CDs, {len(new['vinyl'])} vinyl)"]

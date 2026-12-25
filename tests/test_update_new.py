@@ -122,7 +122,7 @@ check("dry run changes nothing", "Would look up: New Artist - Fresh" in out and 
 out, d = run()
 new = [a for a in d["vinyl"] if a["title"] == "Fresh"][0]
 check("one new record: one lookup", looked_up == ["Fresh"])
-check("it is published with its details", new["mbid"] == "mb-Fresh" and new["genres"] == ["rock"] and "1 added, 0 removed" in out)
+check("it is published with its details", new["mbid"] == "mb-Fresh" and new["genres"] == ["rock"] and "1 added, 0 removed, 0 new with missing" in out)
 check("nothing internal is published", not any(k.startswith("_") or k == "page_id" for a in d["cd"] + d["vinyl"] for k in a))
 check("everything else is unchanged", d["cd"] == real["cd"] and [a for a in d["vinyl"] if a is not new] == real["vinyl"])
 out, _ = run()
