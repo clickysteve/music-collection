@@ -52,9 +52,14 @@ def missing(a, covers=None):
     gaps = [label for field, label in (("mbid", "MusicBrainz match"), ("year", "year"), ("type", "type"),
                                        ("runtime", "running time")) if not a.get(field)]
     url = a.get("cover_url") or ""
-    if not url or "coverartarchive.org" in url or (covers is not None and site_cover_key(a) not in covers):
+    if not url or "coverartarchive.org" in url or (covers is not None and not has_cover(a, covers)):
         gaps.append("cover")
     return gaps
+
+
+def has_cover(a, covers):
+    from covers import entry
+    return bool(entry(covers, a))
 
 
 def site_cover_key(a):
@@ -81,18 +86,21 @@ def export():
 
 def carry_over(new, old):
     """Copy what earlier lookups found, so nothing is asked for twice."""
-    exact, by_mbid, by_name = {}, {}, {}
+    exact, by_mbid, by_name, by_date = {}, {}, {}, {}
     for fmt, _, _ in FORMATS:
         for p in old[fmt]:
             exact[key(fmt, p), p["mbid"]] = p
             by_name.setdefault(key(fmt, p), p)
+            by_date.setdefault((fmt, p.get("date_added")), []).append(p)
             if p["mbid"]:
                 by_mbid.setdefault(p["mbid"], p)
     for fmt, _, _ in FORMATS:
         for a in new[fmt]:
             p = exact.get((key(fmt, a), a["mbid"])) or by_mbid.get(a["mbid"])
-            # Correcting a wrong MusicBrainz match must not lose the plays
-            heard = p or by_name.get(key(fmt, a))
+            # Correcting a wrong match, or a misspelt name, must not lose the
+            # plays. The date a row was made stays the same, if it is the only one.
+            same_day = by_date.get((fmt, a.get("date_added")), [])
+            heard = p or by_name.get(key(fmt, a)) or (same_day[0] if len(same_day) == 1 else None)
             if not heard:
                 continue
             if heard.get("lastfm_plays"):
@@ -191,7 +199,7 @@ def use_discogs_covers(albums, covers, tries, today):
     for a in albums:
         url = a.get("discogs_url") or ""
         t = tries.get(url, {"tries": 0, "last": ""})
-        if (site_cover_key(a) in covers or a.get("_chosen_cover") or not re.search(r"/(release|master)/\d", url)
+        if (has_cover(a, covers) or a.get("_chosen_cover") or not re.search(r"/(release|master)/\d", url)
                 or t["last"] >= today or t["tries"] >= MAX_TRIES):
             continue
         try:
@@ -202,7 +210,7 @@ def use_discogs_covers(albums, covers, tries, today):
         if image:
             before, a["cover_url"] = a["cover_url"], image
             update_covers([a])
-            if site_cover_key(a) in read_json(site.SITE_DIR / "covers.json", {}):
+            if has_cover(a, read_json(site.SITE_DIR / "covers.json", {})):
                 tries.pop(url, None)
                 done.append(a)
                 continue
@@ -336,6 +344,13 @@ def main(args=None):
     report(lines)
     if dry:
         return
+
+    # A cover taken out of Notion again: go back to the release's own
+    from covers import own_key
+    chosen = {own_key(a) for a in everything if a["_chosen_cover"]}
+    unused = {own_key(a) for a in everything if a["mbid"] in covers and own_key(a) in covers} - chosen
+    if unused:
+        site._save_json_atomic(site.SITE_DIR / "covers.json", {k: v for k, v in covers.items() if k not in unused}, indent=0)
 
     if lookups != before:
         site._save_json_atomic(LOOKUPS_JSON, lookups, indent=1)

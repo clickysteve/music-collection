@@ -205,6 +205,15 @@ covers.update_covers = fetched.extend
 out, d = run()
 check("and is not fetched again", not fetched and "Nothing has changed" in out)
 
+blue, white = ({"artist": "Band", "title": f"Song ({c})", "mbid": "m"} for c in ("blue", "white"))
+white["_chosen_cover"] = "https://i.scdn.co/image/1"
+check("copies of one release can have their own covers", covers.key(blue) == "m" and covers.key(white) == "Band|Song (white)"
+      and covers.entry({"m": 1, "Band|Song (white)": 2}, blue) == 1 and covers.entry({"m": 1, "Band|Song (white)": 2}, white) == 2)
+v = notion["vinyl"][0]
+v["_chosen_cover"] = ""
+run()
+check("a cover taken out of Notion gives way to the release's own", covers.own_key(v) not in json.loads((tmp / "covers.json").read_text()))
+
 reset()
 v = notion["vinyl"][0]
 v["_chosen_cover"] = v["cover_url"] = "https://example.com/gone.jpg"
@@ -237,6 +246,13 @@ run()
 check("asked for once", not asked)
 for v in ("DISCOGS_KEY", "DISCOGS_SECRET"):
     del os.environ[v]
+
+reset()
+days = [a["date_added"] for a in real["cd"]]
+i = next(i for i, a in enumerate(real["cd"]) if a.get("lastfm_plays") and days.count(a["date_added"]) == 1)
+notion["cd"][i].update(artist="Corrected", title="Name", mbid="")
+out, d = run()
+check("correcting a misspelt name keeps the plays", d["cd"][i]["lastfm_plays"] == real["cd"][i]["lastfm_plays"])
 
 file = lambda u: {"Cover": {"files": [{"external": {"url": u}}]}}
 check("chosen covers: Bandcamp yes, filled in by the scripts no",

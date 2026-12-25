@@ -9,8 +9,8 @@ version available and writes two WebP files to covers/:
     <id>-s.webp   up to 320px, shown straight away and in search results
     <id>-l.webp   up to 1000px, for the big sleeve on sharp screens
 
-covers.json maps each record (MBID, or "Artist|Title" where there is none) to
-[id, page colour]. The id comes from the artwork, so new art gets new files.
+covers.json maps each record to [id, page colour]. The key is its MBID, or
+"Artist|Title" where there is none or the cover was chosen in Notion. The id comes from the artwork, so new art gets new files.
 
 update_all.py runs this for new records. To run it alone:
     pip install requests pillow && python covers.py
@@ -30,8 +30,18 @@ COVERS_JSON = SITE_DIR / "covers.json"
 SIZES = (("s", 320, 78), ("l", 1000, 82))
 
 
+def own_key(album):
+    return f"{album['artist']}|{album['title']}"
+
+
 def key(album):
-    return album.get("mbid") or f"{album['artist']}|{album['title']}"
+    """Copies of one release share its cover, unless one was given its own in Notion."""
+    return (not album.get("_chosen_cover") and album.get("mbid")) or own_key(album)
+
+
+def entry(covers, album):
+    """What covers.json has for a record, looked up the way the home page does."""
+    return covers.get(own_key(album)) or covers.get(album.get("mbid"))
 
 
 def public_url(url):
@@ -90,9 +100,8 @@ def update_covers(albums):
         i = art_id(url)
         return known.get(k, [""])[0] == i and all((COVERS_DIR / f"{i}-{n}.webp").exists() for n, _, _ in SIZES)
 
-    # Copies of one record share a cover. One chosen in Notion comes first.
     todo, seen = {}, set()
-    for a in sorted(albums, key=lambda a: not a.get("_chosen_cover")):
+    for a in albums:
         # update_all.py turns coverartarchive.org links into final ones, so any
         # that are left have no artwork (it checks those again every 2 weeks)
         if "coverartarchive.org" in (a.get("cover_url") or ""):
@@ -112,6 +121,7 @@ def update_covers(albums):
         print(f"  Pillow not installed: {len(todo)} covers skipped (pip install pillow)")
         return
     COVERS_DIR.mkdir(exist_ok=True)
+    mbids = {key(a): a.get("mbid") for a in albums}
 
     def one(item):
         k, url = item
@@ -124,7 +134,7 @@ def update_covers(albums):
             except Exception:
                 continue
             # A small copy of artwork we already have in better quality: keep ours
-            ours = COVERS_DIR / f"{known.get(k, [''])[0]}-l.webp"
+            ours = COVERS_DIR / f"{(known.get(k) or known.get(mbids.get(k)) or [''])[0]}-l.webp"
             if max(image.size) < 700 and ours.exists():
                 old = Image.open(ours).convert("RGB")
                 if max(old.size) > max(image.size) and same_picture(old, image):
