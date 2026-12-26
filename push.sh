@@ -25,8 +25,8 @@ for attempt in 1 2 3; do
     fi
     echo "Push rejected (cron moved main) — rebasing (attempt $attempt)..."
     if ! git pull --rebase; then
-        git checkout --theirs albums.json 2>/dev/null
-        git add albums.json 2>/dev/null
+        git checkout --theirs albums.json collection.csv 2>/dev/null
+        git add albums.json collection.csv 2>/dev/null
         if ! GIT_EDITOR=true git rebase --continue; then
             echo "Rebase needs manual attention: run 'git status'"
             exit 1

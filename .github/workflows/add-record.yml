@@ -1,0 +1,56 @@
+name: Add a record
+
+# Started by the "Add a record" page, or by hand from the Actions page
+on:
+  workflow_dispatch:
+    inputs:
+      artist:
+        required: true
+      title:
+        required: true
+      format:
+        type: choice
+        options: [vinyl, cd]
+      cover:
+        description: Link to a picture or a Bandcamp page (optional)
+      discogs:
+        description: Discogs release or master link (optional)
+      again:
+        description: Add it even if it is there already
+        type: boolean
+      check:
+        description: Only test that Notion accepts a new row, then bin it
+        type: boolean
+
+permissions:
+  contents: read
+  actions: write  # to start the update
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q requests
+
+      - name: Add it to Notion
+        env:  # never put inputs straight into a command
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          ARTIST: ${{ inputs.artist }}
+          TITLE: ${{ inputs.title }}
+          FORMAT: ${{ inputs.format }}
+          COVER: ${{ inputs.cover }}
+          DISCOGS: ${{ inputs.discogs }}
+          AGAIN: ${{ inputs.again }}
+          CHECK: ${{ inputs.check }}
+        run: python add_record.py
+
+      - name: Start the update that publishes it
+        if: ${{ !inputs.check }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update-lastplayed.yml --ref main --repo "$GITHUB_REPOSITORY"

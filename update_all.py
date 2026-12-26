@@ -519,6 +519,22 @@ def check_not_shrunk(old, new, allow=False):
             sys.exit(1)
 
 
+def write_spreadsheet(data):
+    """The same records as collection.csv, for Excel, Numbers or Google Sheets."""
+    import csv
+    path = SITE_DIR / "collection.csv"
+    tmp = path.with_suffix(".csv.tmp")
+    rows = [(a["artist"], a["title"], fmt, a.get("year"), a.get("type"), a.get("runtime"), a.get("rpm"),
+             ", ".join(a.get("genres") or []), (a.get("date_added") or "")[:10], a.get("discogs_url"), a.get("mb_url"))
+            for fmt, albums in (("CD", data["cd"]), ("Vinyl", data["vinyl"])) for a in albums]
+    # The marker utf-8-sig adds is how Excel knows the accents are UTF-8
+    with open(tmp, "w", encoding="utf-8-sig", newline="") as fh:
+        out = csv.writer(fh)
+        out.writerow(["Artist", "Title", "Format", "Year", "Type", "Minutes", "RPM", "Genres", "Added", "Discogs", "MusicBrainz"])
+        out.writerows(sorted(rows, key=lambda r: (r[0].lower(), r[1].lower(), r[2])))
+    tmp.replace(path)
+
+
 def write_albums_json(cd_albums, vinyl_albums, suggestions=None):
     """Write album + suggestions data to albums.json.
 
@@ -533,6 +549,7 @@ def write_albums_json(cd_albums, vinyl_albums, suggestions=None):
         "suggestions": suggestions or [],
     }
     _save_json_atomic(ALBUMS_JSON, data)
+    write_spreadsheet(data)
     print(f"  Wrote {len(data['cd'])} CDs + {len(data['vinyl'])} vinyl "
           f"+ {len(data['suggestions'])} artist suggestions to {ALBUMS_JSON.name}")
 
@@ -1134,9 +1151,9 @@ def git_push():
     # files CI compiles — a module that never gets staged (as mb_client.py
     # nearly was) pushes an import error to GitHub Pages and breaks the build.
     # Only files that exist: one missing name makes git add none of them.
-    files = ["index.html", "classic/index.html", "albums.json",
+    files = ["index.html", "add/index.html", "classic/index.html", "albums.json", "collection.csv",
              "covers.json", "covers", "covers.py",
-             "update_all.py", "update_new.py", "update_rpm.py",
+             "update_all.py", "update_new.py", "add_record.py", "update_rpm.py",
              "export_notion.py", "notion_covers.py", "mb_client.py"]
     _run(["git", "add", *[f for f in files if (SITE_DIR / f).exists()]], check=False)
 
@@ -1164,7 +1181,8 @@ def git_push():
         _run(["git", "fetch", "origin"])
         merge = _run(["git", "merge", "-X", "ours", "--no-ff", "--no-commit", "origin/main"])
         if merge.returncode == 0:
-            _run(["git", "checkout", "HEAD", "--", "albums.json"])
+            for f in ("albums.json", "collection.csv"):
+                _run(["git", "checkout", "HEAD", "--", f])
             merge = _run(["git", "commit", "--no-edit",
                           "-m", "Merge remote updates (keep local album data)"])
         else:

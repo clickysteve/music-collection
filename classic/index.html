@@ -2093,6 +2093,7 @@
         }
 
         // ============ HELPERS ============
+        const escHTML = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
         function createPlaceholderSVG() {
             const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
             svg.setAttribute('width', '100%');
@@ -2705,7 +2706,7 @@
                     // Tooltip
                     const tooltip = document.createElement('div');
                     tooltip.className = 'spine-tooltip';
-                    tooltip.innerHTML = `<div class="tt-artist">${album.artist}</div><div class="tt-title">${album.title}</div><div style="font-size:11px;color:var(--text-dim);">${album.year || ''} · ${album.collection.toUpperCase()}</div>`;
+                    tooltip.innerHTML = `<div class="tt-artist">${escHTML(album.artist)}</div><div class="tt-title">${escHTML(album.title)}</div><div style="font-size:11px;color:var(--text-dim);">${album.year || ''} · ${album.collection.toUpperCase()}</div>`;
                     spine.appendChild(tooltip);
 
                     // Cover preview (shown when pulled)
@@ -3010,7 +3011,7 @@
             Object.entries(typeCounts).sort((a, b) => b[1] - a[1]).forEach(([type, count]) => {
                 const chip = document.createElement('div');
                 chip.className = 'type-chip';
-                chip.innerHTML = `<span class="type-chip-count">${count}</span><span class="type-chip-label">${type}</span>`;
+                chip.innerHTML = `<span class="type-chip-count">${count}</span><span class="type-chip-label">${escHTML(type)}</span>`;
                 typeBreakdown.appendChild(chip);
             });
 
@@ -3079,7 +3080,7 @@
                     const chip = document.createElement('span');
                     chip.className = 'type-chip';
                     chip.style.cssText = 'cursor:pointer;border:1px solid rgba(212,175,55,0.3);';
-                    chip.innerHTML = `<span style="color:#d4af37;">&#9830;</span> ${a.artist} — ${a.title}`;
+                    chip.innerHTML = `<span style="color:#d4af37;">&#9830;</span> ${escHTML(a.artist)} — ${escHTML(a.title)}`;
                     chip.addEventListener('click', () => openModal(a));
                     collectorEl.appendChild(chip);
                 });
@@ -3100,7 +3101,7 @@
                         const chip = document.createElement('span');
                         chip.className = 'type-chip';
                         chip.style.cursor = 'pointer';
-                        chip.innerHTML = `<span style="color:var(--accent);font-weight:700;">${s.artist}</span> <span style="color:var(--text-dim);font-size:11px;">${s.missing.length} missing</span>`;
+                        chip.innerHTML = `<span style="color:var(--accent);font-weight:700;">${escHTML(s.artist)}</span> <span style="color:var(--text-dim);font-size:11px;">${s.missing.length} missing</span>`;
                         chip.addEventListener('click', () => {
                             // Open suggestions panel and scroll to this artist
                             const panel = document.getElementById('suggestionsPanel');
@@ -3208,7 +3209,7 @@
             if (album.scrobble) {
                 const badge = document.createElement('div');
                 badge.className = 'badge';
-                badge.innerHTML = `<span>${album.scrobble}</span>`;
+                badge.innerHTML = `<span>${escHTML(album.scrobble)}</span>`;
                 modalBadges.appendChild(badge);
             }
             if (album.rpm) {
@@ -3217,7 +3218,7 @@
                 const is45 = album.rpm === '45';
                 const rpmColor = is45 ? '#e8d44d' : 'var(--vinyl-color)';
                 badge.style.cssText = `border-color:${rpmColor};color:${rpmColor};`;
-                badge.innerHTML = `<span>${album.rpm} RPM</span>`;
+                badge.innerHTML = `<span>${escHTML(album.rpm)} RPM</span>`;
                 modalBadges.appendChild(badge);
             }
 

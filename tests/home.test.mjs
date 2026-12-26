@@ -151,6 +151,15 @@ for (const [q, want, artist] of table) {
 check('"ziq" lists every µ-Ziq title', ask('ziq').list.filter(t => /µ-ziq/i.test(t)).length
   === new Set(all.filter(a => /µ-ziq/i.test(a.artist)).map(a => a.title.toLowerCase())).size);
 
+// Adding is only offered on a device with the key
+check('visitors see no way to add', $('#addit').hidden && !$('a[href="add/"]') && $('a[href="collection.csv"]') && existsSync(path.join(ROOT, 'collection.csv')));
+w.localStorage.addKey = 'x';
+ask('taylor swift');
+check('with the key, a "No" can be added', !$('#addit').hidden && /q=taylor\+swift/.test($('#addit').href), $('#addit').href);
+ask('green day');
+check('but not one you have', $('#addit').hidden);
+w.localStorage.removeItem('addKey');
+
 // Every record must be found, whichever way it is looked up
 const bare = s => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N} ]/gu, '');
 const missed = [];

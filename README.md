@@ -38,6 +38,16 @@ straight away, then a sharp one), and each page takes its colour from the
 sleeve. `covers.py` makes both, and `update_all.py` runs it for new records.
 Until a new record has a copy, its cover loads from the original address.
 
+**Adding records** (`/add/`) works on devices that hold a key. The page's own
+instructions make one: a fine-grained GitHub token for this repository only, with
+Actions set to read and write, kept in that browser. The page starts
+`add-record.yml`, which puts the record in Notion and then runs the usual update.
+The Notion token never leaves GitHub. Without a key, visitors see nothing to add with.
+
+**Spreadsheet** (`/collection.csv`) has every record, rewritten by each update. In
+Google Sheets, `=IMPORTDATA("https://music.clickysteve.com/collection.csv")` keeps
+itself up to date.
+
 The original gallery is at `/classic/`, using the same data. Links shared from
 it before the move still work.
 
@@ -193,6 +203,8 @@ After the first run, only newly added albums trigger network requests.
 | `archive/listening-history.json` | Last.fm plays up to December 2026, kept but not used by the site |
 | `sw.js` | Service Worker for caching cover art images |
 | `update_all.py` | Main script — updates Notion, exports, pushes |
+| `add/index.html`, `add_record.py` | The "Add a record" page, and the script it starts on GitHub |
+| `collection.csv` | The collection as a spreadsheet, written with `albums.json` |
 | `update_new.py` | Hourly update on GitHub: new records only |
 | `notion_covers.py` | Updates Notion with MusicBrainz/Discogs metadata |
 | `export_notion.py` | Standalone export (used by update_all.py) |

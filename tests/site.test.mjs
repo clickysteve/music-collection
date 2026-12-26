@@ -70,7 +70,7 @@ async function boot(hash = '') {
     await new Promise(r => setTimeout(r, 100));
     if (w.document.querySelectorAll('#grid .card').length > 0) break;
   }
-  await new Promise(r => setTimeout(r, 300));
+  await new Promise(r => setTimeout(r, 1200)); // the first drawing is not the last
   return { w, errors };
 }
 

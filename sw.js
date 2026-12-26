@@ -1,11 +1,11 @@
 const COVER_CACHE = 'cover-art-v2';
-const SHELL_CACHE = 'shell-v3';
+const SHELL_CACHE = 'shell-v4';
 const COVER_ORIGINS = ['coverartarchive.org', 'archive.org', 'mzstatic.com']; // CAA, its redirect host, iTunes
 
 // App shell + data: network-first with cache fallback, so the site works
 // offline (e.g. in a record shop basement) but always shows fresh data when
 // there's a connection.
-const SHELL_PATHS = ['./', 'classic/', 'index.html', 'classic/index.html',
+const SHELL_PATHS = ['./', 'classic/', 'add/', 'index.html', 'classic/index.html', 'add/index.html',
                      'albums.json', 'covers.json',
                      'fonts/anybody-latin.woff2', 'fonts/anybody-latin-ext.woff2', 'manifest.webmanifest',
                      'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];

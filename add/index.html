@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Add a record</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff">
+<!-- The key is kept on this page's address, so nothing from elsewhere may run here -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self' https://api.github.com; form-action 'none'; base-uri 'none'">
+<link rel="manifest" href="../manifest.webmanifest"><link rel="icon" type="image/png" href="../icon-192.png">
+<style>
+@font-face{font-family:Anybody;src:url(../fonts/anybody-latin-ext.woff2) format("woff2");font-weight:400 900;font-stretch:50% 150%;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+1E00-1E9F,U+1EF2-1EFF}
+@font-face{font-family:Anybody;src:url(../fonts/anybody-latin.woff2) format("woff2");font-weight:400 900;font-stretch:50% 150%;font-display:swap}
+*{box-sizing:border-box;margin:0;min-width:0}[hidden]{display:none!important}
+body{font-family:Anybody,"Arial Black",sans-serif;font-stretch:90%;font-size:18px;line-height:1.35;font-weight:500;background:#fff;color:#0b0b0b;min-height:100vh;transition:background .25s;--g:clamp(16px,2vw,32px)}
+body.have{background:#ffd21f}
+main{max-width:900px;margin:auto;padding:10px var(--g) 60px}
+button,input{font:inherit;color:inherit;border:0;background:none;padding:0;border-radius:0}button{cursor:pointer}:focus-visible{outline:3px solid;outline-offset:4px}
+nav{display:flex;justify-content:space-between;gap:16px;font-size:16px;font-weight:600}nav>*{color:inherit;height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
+h1{font-weight:900;font-size:clamp(44px,9vw,110px);line-height:.92;margin:14px 0 22px}
+label{display:block;font-weight:600;margin-bottom:20px}input:not([type=radio]){display:block;width:100%;height:56px;font-size:clamp(20px,2.6vw,30px);font-weight:700;border-bottom:4px solid;appearance:none;outline:0}input:not([type=radio]):focus{background:#0001}
+details input:not([type=radio]){font-size:18px;height:48px;border-width:2px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:4px}details{margin-bottom:22px}details[open] summary{margin-bottom:8px}
+small{font-size:15px;font-weight:500}
+fieldset{border:0;padding:0;display:flex;gap:12px;margin-bottom:22px}fieldset label{margin:0;position:relative;flex:1;max-width:220px}fieldset input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}fieldset span{display:flex;height:60px;align-items:center;justify-content:center;border:3px solid;font-weight:800;font-size:20px}fieldset :checked+span{background:#0b0b0b;color:#fff;border-color:#0b0b0b}fieldset :focus-visible+span{outline:3px solid;outline-offset:4px}
+.go{background:#0b0b0b;color:#fff;font-weight:800;font-size:22px;min-height:68px;padding:0 34px;display:inline-flex;align-items:center;text-decoration:none}.go:hover{opacity:.86}.go:disabled{opacity:.5;cursor:default}
+#note{font-weight:700;min-height:1.35em;margin-bottom:14px}
+ol{padding-left:1.3em;margin:0 0 26px}li{margin-bottom:12px;padding-left:4px}li a,#log a{color:inherit;font-weight:700}
+#log{list-style:none;padding:0;margin:40px 0 0}#log li{padding:14px 16px;margin:0 0 10px;color:#0b0b0b;background:#e9e9e9}#log li.ok{background:#19d36b}#log li.no{background:#ff5a3c}#log b{font-weight:800;font-size:20px;display:block}
+</style></head><body><main>
+<nav><a href="../">Back to the collection</a><button id="forget" hidden>Forget the key</button></nav>
+<h1>Add a record</h1>
+<section id="setup" hidden>
+<p style="margin-bottom:18px">This only works on a device that has the owner's key. Setting one up takes a minute.</p>
+<ol><li><a id="make" target="_blank" rel="noopener">Make a key on GitHub</a>. The name and permission are filled in already.</li>
+<li>Under <b>Repository access</b>, choose <b>Only select repositories</b> and pick <b id="repo"></b>.</li>
+<li>Press <b>Generate token</b>, copy it, and paste it here.</li></ol>
+<form id="save"><label>Key<input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_..."></label><p id="knote" role="alert" style="font-weight:700;margin-bottom:14px"></p><button class="go">Save on this device</button></form>
+<p style="margin-top:22px"><small>It stays in this browser and is only ever sent to GitHub. All it can do is run, stop and tidy up this repository's own automatic jobs.</small></p>
+</section>
+<form id="form" hidden autocomplete="off">
+<label>Artist<input id="artist" list="artists" maxlength="300" required autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next"></label><datalist id="artists"></datalist>
+<label>Title<input id="title" maxlength="300" required autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
+<fieldset aria-label="Format"><label><input type="radio" name="f" value="vinyl" checked><span>Vinyl</span></label><label><input type="radio" name="f" value="cd"><span>CD</span></label></fieldset>
+<details><summary>Rare one? Add links</summary>
+<label>Cover <small>a picture, or a Bandcamp page</small><input id="cover" type="url" placeholder="https://"></label>
+<label>Discogs <small>the release or master page</small><input id="discogs" type="url" placeholder="https://www.discogs.com/release/"></label></details>
+<p id="note" aria-live="polite"></p><button class="go" id="add">Add it</button>
+</form>
+<ul id="log" aria-live="polite"></ul>
+</main>
+<script>{
+const REPO='clickysteve/music-collection',API='https://api.github.com/repos/'+REPO+'/actions/',$=s=>document.querySelector(s);
+const store={get key(){try{return localStorage.addKey||''}catch{return''}},set key(v){try{v?localStorage.addKey=v:localStorage.removeItem('addKey')}catch{}}};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const norm=s=>s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[µμ]/g,'u').replace(/&/g,'and').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/^the /,'')||s.trim();
+const fmtName=f=>f=='cd'?'CD':'vinyl',form=()=>document.querySelector('[name=f]:checked').value;
+let have=[];
+const load=async()=>{const r=await fetch('../albums.json',{cache:'no-store'});if(!r.ok)throw Error(r.status);const d=await r.json();have=[...d.vinyl.map(a=>({a:a.artist,t:a.title,f:'vinyl'})),...d.cd.map(a=>({a:a.artist,t:a.title,f:'cd'}))]};
+const owned=(a,t)=>have.filter(x=>norm(x.a)==norm(a)&&norm(x.t)==norm(t)).map(x=>x.f);
+const github=(path,o={})=>fetch(API+path,{...o,cache:'no-store',headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+store.key}});
+
+function screen(why=''){const on=!!store.key;$('#setup').hidden=on;$('#form').hidden=$('#forget').hidden=!on;$('#knote').textContent=why;if(!on)document.body.className='';else say()}
+function say(){const a=$('#artist').value.trim(),t=$('#title').value.trim(),f=form(),o=a&&t?owned(a,t):[],dup=o.includes(f);
+  document.body.className=dup?'have':'';$('#note').textContent=dup?`You already have this on ${fmtName(f)}.`:o.length?`You have this on ${fmtName(o[0])}, but not on ${fmtName(f)}.`:'';$('#add').textContent=dup?'Add another copy':'Add it';return dup}
+
+$('#repo').textContent=REPO.split('/')[1];
+$('#make').href='https://github.com/settings/personal-access-tokens/new?'+new URLSearchParams({name:'Add records',description:'Lets the music collection site add a record',target_name:REPO.split('/')[0],expires_in:'365',actions:'write'});
+$('#save').onsubmit=async e=>{e.preventDefault();const k=$('#key').value.trim();
+  if(/^gh[a-z]_/.test(k))return $('#knote').textContent='That key can reach all your repositories. Use the link above to make a smaller one.';
+  if(!/^github_pat_\w+$/.test(k))return $('#knote').textContent='That does not look like a GitHub key. It starts with github_pat_.';
+  store.key=k;let r;try{r=await github('workflows/add-record.yml')}catch{store.key='';return $('#knote').textContent='Could not reach GitHub. Check your connection and try again.'}
+  if(!r.ok){store.key='';return $('#knote').textContent=r.status==401?'GitHub does not recognise that key. Copy it again?':'That key does not work with this repository. Check step 2.'}
+  $('#key').value='';screen();start()};
+$('#forget').onclick=()=>{store.key='';screen('Forgotten here. To cancel the key itself, delete it in your GitHub settings.')};
+
+const line=(cls,what,text,url)=>{const li=document.createElement('li'),b=document.createElement('b'),s=document.createElement('span');li.className=cls;b.textContent=what;s.textContent=text;li.append(b,s);
+  li.set=(c,t,u)=>{li.className=c;s.textContent=t+(u?' ':'');if(u){const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.textContent='See what happened';s.append(a)}};return li};
+
+async function follow(li,run,rec,before){
+  const page=`https://github.com/${REPO}/actions/runs/${run}`;let r;
+  for(let i=0;i<72;i++){await wait(5000);try{r=await(await github('runs/'+run)).json()}catch{continue}if(r.status=='completed')break}
+  if(r?.status!='completed')return li.set('','Sent, but GitHub is slow today.',page);
+  if(r.conclusion!='success')return li.set('no','Not added.',page);
+  li.set('ok','In Notion. Looking up the details and artwork, usually a few minutes.');
+  for(let i=0;i<40;i++){await wait(30000);try{await load()}catch{continue}
+    if(owned(rec.artist,rec.title).filter(f=>f==rec.format).length>before)return li.set('ok','On the site.')}
+  li.set('ok','In Notion. It will be on the site after the next update.')}
+
+$('#form').oninput=say;
+$('#form').onsubmit=async e=>{e.preventDefault();
+  const v=i=>$(i).value.trim(),again=say(),rec={artist:v('#artist'),title:v('#title'),format:form()};if(!rec.artist||!rec.title)return;
+  const before=owned(rec.artist,rec.title).filter(f=>f==rec.format).length,inputs={...rec,again:String(again)};
+  if(v('#cover'))inputs.cover=v('#cover');if(v('#discogs'))inputs.discogs=v('#discogs');
+  if(inputs.cover&&!/^https:\/\/\S+$/.test(inputs.cover))return $('#note').textContent='The cover link has to start with https://';
+  if(inputs.discogs&&!/^https:\/\/www\.discogs\.com\/([a-z]{2}(_[A-Z]{2})?\/)?(release|master)\/\d+/.test(inputs.discogs))return $('#note').textContent='The Discogs link has to be a release or master page.';
+  $('#add').disabled=true;let r;
+  try{r=await github('workflows/add-record.yml/dispatches',{method:'POST',body:JSON.stringify({ref:'main',inputs,return_run_details:true})})}catch{$('#note').textContent='Could not reach GitHub, so nothing was added. Try again when you are online.';return}finally{$('#add').disabled=false}
+  if(r.status==401){store.key='';return screen('That key has run out or been deleted. Make a new one.')}
+  if(!r.ok){$('#note').textContent=r.status==403||r.status==404?'This key is not allowed to add records. Forget it and make a new one, with Actions set to read and write.':`GitHub said no (${r.status}). Nothing was added.`;return}
+  const li=line('',`${rec.artist}, ${rec.title} (${fmtName(rec.format)})`,'Adding it to Notion...');$('#log').prepend(li);
+  for(const i of['#artist','#title','#cover','#discogs'])$(i).value='';$('details').open=false;say();$('#artist').focus();
+  const run=r.status==200&&(await r.json().catch(()=>({}))).workflow_run_id;
+  if(run)follow(li,run,rec,before);else li.set('','Sent. It should be on the site in a few minutes.')};
+
+async function start(){try{await load()}catch{$('#note').textContent='Could not load the collection, so this cannot tell if you have it already.'}
+  const names=[...new Set(have.map(x=>x.a))].sort((a,b)=>a.localeCompare(b));$('#artists').replaceChildren(...names.map(n=>Object.assign(document.createElement('option'),{value:n})));
+  // Coming from "Do I own it?": sort what was typed into artist and title
+  const p=new URLSearchParams(location.hash.slice(1)),q=(p.get('q')||'').trim();if(p.get('f'))document.querySelector(`[name=f][value="${p.get('f')=='cd'?'cd':'vinyl'}"]`).checked=true;
+  if(q&&!$('#artist').value&&!$('#title').value){const w=q.split(/\s+/);let n=w.length,who;for(;n&&!who;n--)who=names.find(x=>norm(x)==norm(w.slice(0,n).join(' ')));$('#artist').value=who||q;if(who)$('#title').value=w.slice(n+1).join(' ')}
+  say();(($('#artist').value&&$('#title')||$('#artist'))).focus()}
+screen();if(store.key)start()
+}</script></body></html>
