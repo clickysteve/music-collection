@@ -21,7 +21,7 @@ A static gallery site for browsing a physical music collection (CDs + vinyl), po
 One record at a time, for three jobs:
 
 - **Choosing something to play.** Shuffled on every visit, with moods
-  (under 40 minutes, over an hour, new here), or follow a
+  (under 40 minutes, over an hour), or follow a
   genre or artist from the record you are on
 - **Scrobbling.** One button (or `S`) opens the album on OpenScrobbler, using
   the direct scrobble link, then the Discogs id, then a search

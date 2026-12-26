@@ -50,7 +50,7 @@ header select{height:44px;border-bottom:2px solid;appearance:none;font-size:16px
 <script>{(async()=>{
 const load=async(u,o)=>{const x=await fetch(u,o);if(!x.ok)throw Error(u+" "+x.status);return x.json()};
 let DATA,PAGE={};try{[DATA,PAGE]=await Promise.all([load("albums.json",{cache:"no-store"}),load("covers.json").catch(()=>({}))])}catch(e){document.querySelector("#name h1").textContent="Not loading";document.querySelector("#foot").innerHTML='<div><h2>The album list did not load.</h2><p>Check your connection, then <button onclick="location.reload()">try again</button>.</p></div>';return}
-const TODAY=new Date,$=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* names as people type them: µ is u or mu, hyphens may be spaces or nothing, accents and dots do not matter */
 const LOOK={'ø':'o','ı':'i','æ':'ae','œ':'oe','ß':'ss','ł':'l','đ':'d','ð':'d','þ':'th','$':'s','&':' and ','+':' and '},SAME={pt:'part',vol:'volume',ii:'2',iii:'3',iv:'4',vi:'6',vii:'7',viii:'8',ix:'9'};
@@ -75,7 +75,7 @@ document.addEventListener('error',e=>{const m=e.target;if(m.tagName!='IMG')retur
 const sharpen=(n,x)=>{const u=x.b;if(!x.s||u==x.s)return;const m=new Image;m.crossOrigin='anonymous';m.alt='';m.draggable=false;m.src=u;m.decode().then(()=>{const a=n.firstChild;a.classList.remove('no');a.append(m)}).catch(()=>{})};
 const mins=m=>m<60?m+' min':(m/60|0)+' h '+String(m%60).padStart(2,'0');
 /* what to play */
-const MOOD={any:['Anything',()=>1],quick:['Under 40 min',x=>x.m&&x.m<=40],long:['Over an hour',x=>x.m>=60],fresh:['New here',x=>(TODAY-new Date(x.d))/864e5<240]};
+const MOOD={any:['Anything',()=>1],quick:['Under 40 min',x=>x.m&&x.m<=40],long:['Over an hour',x=>x.m>=60]};
 const byA=(a,b)=>a.key.localeCompare(b.key)||a.y-b.y,SORT={mix:['Shuffled',(a,b)=>a.o-b.o],artist:['By artist',byA],colour:['By colour',(a,b)=>a.h-b.h],year:['By year',(a,b)=>(a.y||9999)-(b.y||9999)||byA(a,b)]};
 const F={mood:'any',fmt:'',sort:'mix',genre:'',by:'',q:'',view:'one'};try{const s=JSON.parse(localStorage.oneAtATime||'{}');if(MOOD[s.mood])F.mood=s.mood;if(['','cd','vinyl'].includes(s.fmt))F.fmt=s.fmt;if(SORT[s.sort])F.sort=s.sort;if(s.view=='grid'||location.hash=='#grid')F.view='grid'}catch{}
 const mix=()=>R.forEach(x=>x.o=Math.random());mix();
