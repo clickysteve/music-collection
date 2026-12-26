@@ -19,7 +19,7 @@ on:
         description: Add it even if it is there already
         type: boolean
       check:
-        description: Only test that Notion accepts a new row, then bin it
+        description: Only test it all, binning the new row again
         type: boolean
 
 permissions:
@@ -50,7 +50,6 @@ jobs:
         run: python add_record.py
 
       - name: Start the update that publishes it
-        if: ${{ !inputs.check }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run update-lastplayed.yml --ref main --repo "$GITHUB_REPOSITORY"
